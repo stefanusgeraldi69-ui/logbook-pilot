@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Uji login Google</title>
+  <style>
+    body { font: 16px/1.5 -apple-system, system-ui, sans-serif; margin: 16px; background: #F3F5F2; color: #1B2430; }
+    button { display: block; width: 100%; min-height: 48px; margin: 10px 0; border: 0; border-radius: 12px; background: #1F5FA8; color: #fff; font-size: 16px; font-weight: 600; }
+    a.back { display: inline-block; margin-bottom: 8px; }
+    pre { white-space: pre-wrap; background: #fff; border: 1px solid #D5DBDF; border-radius: 10px; padding: 10px; min-height: 80px; }
+  </style>
+</head>
+<body>
+  <a class="back" href="./">‹ Kembali ke aplikasi</a>
+  <h1>Uji login Google</h1>
+  <p>Halaman sementara. Coba tombol A dulu, lalu B. Tiap tombol login, lalu membuat file <b>logbook-login-test.txt</b> di Google Drive.</p>
+  <button id="a">A. Login (popup)</button>
+  <button id="b">B. Login (redirect)</button>
+  <pre id="log">Mode: <span id="mode"></span></pre>
+  <script type="module">
+    import { GOOGLE_CLIENT_ID, DRIVE_SCOPE } from './js/config.js';
+    const log = (m) => { document.getElementById('log').textContent += `\n${new Date().toLocaleTimeString()} ${m}`; };
+    document.getElementById('mode').textContent = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone ? 'Home Screen (standalone)' : 'Browser';
+
+    async function createTestFile(token, method) {
+      const meta = { name: 'logbook-login-test.txt', mimeType: 'text/plain' };
+      const body = new FormData();
+      body.append('metadata', new Blob([JSON.stringify(meta)], { type: 'application/json' }));
+      body.append('file', new Blob([`Uji login ${method} berhasil ${new Date().toISOString()}`], { type: 'text/plain' }));
+      const res = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name', {
+        method: 'POST', headers: { Authorization: `Bearer ${token}` }, body,
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(JSON.stringify(json.error || json));
+      log(`BERHASIL (${method}): file ${json.name} dibuat di Drive.`);
+    }
+
+    function loadGis() {
+      return new Promise((resolve, reject) => {
+        if (window.google?.accounts?.oauth2) return resolve();
+        const s = document.createElement('script');
+        s.src = 'https://accounts.google.com/gsi/client';
+        s.onload = resolve;
+        s.onerror = () => reject(new Error('Skrip login Google gagal dimuat'));
+        document.head.appendChild(s);
+      });
+    }
+
+    document.getElementById('a').onclick = async () => {
+      try {
+        log('A: memuat login Google…');
+        await loadGis();
+        const client = google.accounts.oauth2.initTokenClient({
+          client_id: GOOGLE_CLIENT_ID,
+          scope: DRIVE_SCOPE,
+          callback: async (resp) => {
+            if (resp.error) { log(`A GAGAL: ${resp.error}`); return; }
+            log('A: token diterima, membuat file…');
+            try { await createTestFile(resp.access_token, 'popup'); } catch (e) { log(`A GAGAL saat membuat file: ${e.message}`); }
+          },
+          error_callback: (err) => log(`A GAGAL: ${err.type || err.message || JSON.stringify(err)}`),
+        });
+        client.requestAccessToken({ prompt: '' });
+      } catch (e) {
+        log(`A GAGAL: ${e.message}`);
+      }
+    };
+
+    document.getElementById('b').onclick = () => {
+      const redirect = location.origin + location.pathname;
+      const url = 'https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({
+        client_id: GOOGLE_CLIENT_ID, redirect_uri: redirect, response_type: 'token', scope: DRIVE_SCOPE,
+        include_granted_scopes: 'true', state: 'spike-redirect',
+      });
+      location.href = url;
+    };
+
+    // Coming back from the redirect flow.
+    const hash = new URLSearchParams(location.hash.slice(1));
+    if (hash.get('state') === 'spike-redirect') {
+      history.replaceState(null, '', location.pathname);
+      if (hash.get('error')) log(`B GAGAL: ${hash.get('error')}`);
+      else if (hash.get('access_token')) {
+        log('B: kembali dari Google dengan token, membuat file…');
+        createTestFile(hash.get('access_token'), 'redirect').catch((e) => log(`B GAGAL saat membuat file: ${e.message}`));
+      }
+    }
+  </script>
+</body>
+</html>

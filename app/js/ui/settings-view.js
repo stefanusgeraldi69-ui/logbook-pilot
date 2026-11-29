@@ -237,6 +237,10 @@ export function render(root, state, actions) {
     return [
       h('header', { class: 'topbar' }, h('h1', {}, 'Pengaturan')),
       profileCard(), syncCard(), openingCard(), aircraftCard(), logoCard(), restoreCard(), stagesCard(),
+      // Temporary: Google login test (removed once the Drive version ships).
+      h('section', { class: 'card stack' },
+        h('h2', {}, 'Uji login Google (sementara)'),
+        h('a', { class: 'btn block', href: 'spike-login.html' }, 'Buka halaman uji login')),
     ];
   }
 
