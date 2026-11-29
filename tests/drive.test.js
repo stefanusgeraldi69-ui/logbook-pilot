@@ -11,7 +11,7 @@ test('sheet rows: header 34 kolom, durasi H:MM', () => {
   eq(SHEET_HEADER.slice(0, 4), ['Date', 'Stage', 'Kind', 'Role']);
   const rows = entriesToSheetRows([mk({ date: '2024-02-05', stage: 'B5', durationMin: 75, ldgDay: 6 })]);
   const col = (name) => rows[1][SHEET_HEADER.indexOf(name)];
-  eq([rows.length, col('Date'), col('Duration'), col('SE'), col('PIC'), col('ME'), col('LDG Day'), col('TO Day')], [2, '2024-02-05', '1:15', '1:15', '1:15', '', 6, '']);
+  eq([rows.length, col('Date'), col('Duration'), col('SE'), col('PIC'), col('ME'), col('LDG Day'), col('TO Day'), col('Stage')], [2, '2024-02-05', '1:15', '1:15', '1:15', '', 6, '', "'B5"]);
 });
 
 test('drive kosong: membuat folder, backups, sheet, backup dengan penanda', async () => {
@@ -80,15 +80,44 @@ test('401 sekali: token baru lalu diulang; 401 dua kali: pesan sesi berakhir', a
   await rejects(() => createDriveClient({ auth: fakeAuth(), fetchImpl: bad.fetchImpl }).ensureFiles({}), 'Sesi Google berakhir');
 });
 
+const logbookTab = (fake, id) => fake.sheets.get(id).tabs.find((t) => t.title === 'Logbook');
+
 test('Sheet diperlebar ke 34 kolom; Sheet lama tanpa format ikut diformat saat ditulis', async () => {
   const fake = createFakeDrive();
   const client = createDriveClient({ auth: fakeAuth(), fetchImpl: fake.fetchImpl });
   const ids = await client.ensureFiles({});
-  eq(fake.sheets.get(ids.sheetId).columnCount, 34);
+  eq(logbookTab(fake, ids.sheetId).columnCount, 34);
   // A sheet left unformatted by an earlier failed attempt:
   const old = fake.create({ name: 'Logbook Pilot - Logbook', mimeType: 'application/vnd.google-apps.spreadsheet', parents: [ids.folderId], appProperties: { logbookPilot: 'sheet' } });
   await client.writeSheet({ ...ids, sheetId: old.id }, [['Date']]);
-  eq(fake.sheets.get(old.id).columnCount, 34);
+  eq(logbookTab(fake, old.id).columnCount, 34);
+});
+
+test('kolom tambahan pengguna di kanan AH tidak dihapus', async () => {
+  const fake = createFakeDrive();
+  const client = createDriveClient({ auth: fakeAuth(), fetchImpl: fake.fetchImpl });
+  const ids = await client.ensureFiles({});
+  logbookTab(fake, ids.sheetId).columnCount = 40;
+  await client.writeSheet(ids, [['Date']]);
+  eq(logbookTab(fake, ids.sheetId).columnCount, 40);
+});
+
+test('tab Logbook dihapus pengguna: dibuat ulang, tab lain tidak disentuh', async () => {
+  const fake = createFakeDrive();
+  const client = createDriveClient({ auth: fakeAuth(), fetchImpl: fake.fetchImpl });
+  const ids = await client.ensureFiles({});
+  const s = fake.sheets.get(ids.sheetId);
+  s.tabs = [{ sheetId: 7, title: 'Rekap saya', columnCount: 10 }];
+  await client.writeSheet(ids, [['Date'], ['2026-11-30']]);
+  eq(s.tabs.map((t) => t.title).sort(), ['Logbook', 'Rekap saya']);
+  eq(s.tabs.find((t) => t.title === 'Rekap saya').columnCount, 10);
+  eq(s.values, [['Date'], ['2026-11-30']]);
+});
+
+test('teks bebas di Sheet tidak berubah jadi rumus, tanggal, atau angka', () => {
+  const rows = entriesToSheetRows([mk({ date: '2024-02-05', durationMin: 60, remarks: '=1+1', student: '- go around', reg: '007', officeRemark: '' })]);
+  const col = (name) => rows[1][SHEET_HEADER.indexOf(name)];
+  eq([col('Remarks'), col('Student'), col('Reg'), col('Office Remark'), col('Date'), col('Duration')], ["'=1+1", "'- go around", "'007", '', '2024-02-05', '1:00']);
 });
 
 test('email akun', async () => {

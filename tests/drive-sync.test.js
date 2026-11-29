@@ -31,6 +31,28 @@ test('HP kosong tidak pernah menimpa', async () => {
   ok(syncBlockReason(0).includes('Pulihkan'));
 });
 
+test('Drive punya penerbangan yang tidak ada di HP: sync berhenti dan menyebut jumlahnya', async () => {
+  const { fake, drive } = setup();
+  const full = await syncToDrive({ entries: [mk({ id: 'a' }), mk({ id: 'b' }), mk({ id: 'c' })], settings: DEFAULT_SETTINGS, drive, now });
+  const before = fake.files.get(full.ids.backupFileId).content;
+  let err;
+  try {
+    await syncToDrive({ entries: [mk({ id: 'new' })], settings: { ...DEFAULT_SETTINGS, drive: full.ids }, drive, now });
+  } catch (e) { err = e; }
+  eq([err?.code, err?.missing?.map((e) => e.id).sort()], ['REMOTE_HAS_MORE', ['a', 'b', 'c']]);
+  eq(fake.files.get(full.ids.backupFileId).content, before);
+  // The user explicitly agrees to drop them:
+  await syncToDrive({ entries: [mk({ id: 'new' })], settings: { ...DEFAULT_SETTINGS, drive: full.ids }, drive, now, allowMissing: true });
+  eq(parseBackup(fake.files.get(full.ids.backupFileId).content).entries.map((e) => e.id), ['new']);
+});
+
+test('HP berisi semua penerbangan Drive (plus yang baru): sync jalan tanpa bertanya', async () => {
+  const { drive } = setup();
+  const r = await syncToDrive({ entries: [mk({ id: 'a' })], settings: DEFAULT_SETTINGS, drive, now });
+  const again = await syncToDrive({ entries: [mk({ id: 'a' }), mk({ id: 'b' })], settings: { ...DEFAULT_SETTINGS, drive: r.ids }, drive, now });
+  eq(parseBackup(await drive.readBackup(again.ids)).entries.length, 2);
+});
+
 test('findRemoteBackup: HP baru menemukan backup berisi', async () => {
   const { drive } = setup();
   await syncToDrive({ entries: [mk({ id: 'a' }), mk({ id: 'b' })], settings: DEFAULT_SETTINGS, drive, now });

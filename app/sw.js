@@ -35,7 +35,7 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   const url = new URL(req.url);
-  // Only same-origin GETs; the Apps Script sync calls always go to the network.
+  // Only same-origin GETs; Google sign-in, Drive and Sheets calls always go to the network.
   if (DEV || req.method !== 'GET' || url.origin !== self.location.origin) return;
 
   // Only the app shell (scope root or index.html) is served from the cached index; other pages

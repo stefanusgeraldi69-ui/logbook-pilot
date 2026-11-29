@@ -1,4 +1,4 @@
-import { openDb, listEntries, getKv, setKv, retryOnce } from './db.js';
+import { openDb, listEntries, getKv, setKv, retryOnce, putEntry } from './db.js';
 import { loadSettings, saveSettings } from './settings.js';
 import { normalizeStageRows } from './stages.js';
 import { fetchStageValues, shouldRefreshStages } from './stages-remote.js';
@@ -101,9 +101,26 @@ const actions = {
     syncing = true;
     toast('Synchronize berjalan…', { ms: 30000 });
     try {
-      const { ids, savedAt } = await syncToDrive({ entries: state.entries, settings: s, drive });
-      // Re-read settings: they may have been edited while the upload was running.
-      await saveDrive({ drive: { ...s.drive, ...ids }, lastSyncAt: savedAt });
+      let result;
+      try {
+        result = await syncToDrive({ entries: state.entries, settings: s, drive });
+      } catch (err) {
+        if (err.code !== 'REMOTE_HAS_MORE') throw err;
+        const n = err.missing.length;
+        if (window.confirm(`Di Google Drive ada ${n} penerbangan yang tidak ada di HP ini.\n\nOK: ambil ${n} penerbangan itu ke HP dulu, lalu Synchronize (disarankan).\nBatal: pilihan lain.`)) {
+          for (const e of err.missing) await dbCall((db) => putEntry(db, e));
+          await refresh();
+          result = await syncToDrive({ entries: state.entries, settings: s, drive });
+        } else if (window.confirm(`Hapus ${n} penerbangan itu dari backup Drive dan ganti dengan isi HP ini?\n\nPilih ini hanya kalau penerbangan itu memang sengaja dihapus dari HP.`)) {
+          result = await syncToDrive({ entries: state.entries, settings: s, drive, allowMissing: true });
+        } else {
+          toast('Synchronize dibatalkan. Backup di Drive tidak diubah.');
+          return;
+        }
+      }
+      // Re-read settings: they may have been edited (or Drive disconnected) while the upload ran.
+      const latest = await dbCall((db) => loadSettings(db));
+      if (latest.drive) await saveDrive({ drive: { ...latest.drive, ...result.ids }, lastSyncAt: result.savedAt });
       toast('Synchronize selesai. Google Sheet dan backup di Drive sudah diperbarui.');
       await render();
     } catch (err) {
@@ -180,7 +197,9 @@ async function start() {
   window.addEventListener('hashchange', render);
   await render();
   refreshStagesInBackground();
-  if (state.settings.drive) googleAuth.preload();
+  // Load the Google login script early: on iOS a tap can only open the login window right away.
+  googleAuth.preload();
+  window.addEventListener('online', () => googleAuth.preload());
 }
 
 start().catch((err) => {

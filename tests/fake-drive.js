@@ -15,7 +15,9 @@ export function createFakeDrive({ unauthorizedTimes = 0, email = 'pilot@example.
     const id = `f${nextId++}`;
     const file = { id, trashed: false, parents: [], appProperties: {}, ...meta, content };
     files.set(id, file);
-    if (meta.mimeType === 'application/vnd.google-apps.spreadsheet') sheets.set(id, { values: [], batch: [] });
+    if (meta.mimeType === 'application/vnd.google-apps.spreadsheet') {
+      sheets.set(id, { tabs: [{ sheetId: 0, title: 'Sheet1', columnCount: 26 }], nextTab: 1, values: [], batch: [] });
+    }
     return file;
   }
 
@@ -65,32 +67,63 @@ export function createFakeDrive({ unauthorizedTimes = 0, email = 'pilot@example.
       f.content = String(init.body);
       return json(200, { id: f.id });
     }
+    if ((m = url.pathname.match(/^\/v4\/spreadsheets\/([^/:]+)$/)) && method === 'GET') {
+      const s = sheets.get(m[1]);
+      if (!s) return json(404, { error: { code: 404 } });
+      return json(200, { sheets: s.tabs.map((t) => ({ properties: { sheetId: t.sheetId, title: t.title, gridProperties: { columnCount: t.columnCount } } })) });
+    }
     if ((m = url.pathname.match(/^\/v4\/spreadsheets\/([^/:]+):batchUpdate$/)) && method === 'POST') {
       const s = sheets.get(m[1]);
       const body = JSON.parse(init.body);
-      // Like Google: a new sheet has 26 columns, and every request is checked in order against the grid.
-      let columns = s.columnCount || 26;
-      for (const [i, r] of body.requests.entries()) {
-        const props = r.updateSheetProperties?.properties;
-        if (props?.gridProperties?.columnCount) columns = props.gridProperties.columnCount;
-        const range = r.repeatCell?.range;
-        if (range && (range.endColumnIndex ?? 0) > columns) {
-          return json(400, { error: { message: `Invalid requests[${i}].repeatCell: Range exceeds grid limits` } });
+      // Like Google: requests apply in order and are checked against the grid; all or nothing.
+      const tabs = s.tabs.map((t) => ({ ...t }));
+      let next = s.nextTab;
+      const tab = (id, i, kind) => {
+        const t = tabs.find((x) => x.sheetId === id);
+        if (!t) throw json(400, { error: { message: `Invalid requests[${i}].${kind}: No grid with id: ${id}` } });
+        return t;
+      };
+      try {
+        for (const [i, r] of body.requests.entries()) {
+          if (r.updateSheetProperties) {
+            const p = r.updateSheetProperties.properties;
+            const t = tab(p.sheetId, i, 'updateSheetProperties');
+            if (p.title) t.title = p.title;
+            if (p.gridProperties?.columnCount) t.columnCount = p.gridProperties.columnCount;
+          } else if (r.appendDimension) {
+            tab(r.appendDimension.sheetId, i, 'appendDimension').columnCount += r.appendDimension.length;
+          } else if (r.addSheet) {
+            tabs.push({ sheetId: next++, title: r.addSheet.properties.title, columnCount: r.addSheet.properties.gridProperties?.columnCount || 26 });
+          } else if (r.deleteSheet) {
+            tabs.splice(tabs.findIndex((x) => x.sheetId === r.deleteSheet.sheetId), 1);
+          } else if (r.repeatCell) {
+            const range = r.repeatCell.range;
+            const t = tab(range.sheetId, i, 'repeatCell');
+            if ((range.endColumnIndex ?? 0) > t.columnCount) {
+              throw json(400, { error: { message: `Invalid requests[${i}].repeatCell: Range exceeds grid limits` } });
+            }
+          }
         }
+      } catch (res) {
+        return res;
       }
-      s.columnCount = columns;
+      s.tabs = tabs;
+      s.nextTab = next;
       s.batch.push(body);
       return json(200, {});
     }
+    const tabOf = (s, range) => s.tabs.find((t) => t.title === decodeURIComponent(range).split('!')[0]);
     if ((m = url.pathname.match(/^\/v4\/spreadsheets\/([^/]+)\/values\/(.+):clear$/)) && method === 'POST') {
       const s = sheets.get(m[1]);
       if (!s || files.get(m[1])?.trashed) return json(404, { error: { code: 404 } });
+      if (!tabOf(s, m[2])) return json(400, { error: { message: 'Unable to parse range' } });
       s.values = [];
       return json(200, {});
     }
     if ((m = url.pathname.match(/^\/v4\/spreadsheets\/([^/]+)\/values\/(.+)$/)) && method === 'PUT') {
       const s = sheets.get(m[1]);
       if (!s) return json(404, { error: { code: 404 } });
+      if (!tabOf(s, m[2])) return json(400, { error: { message: 'Unable to parse range' } });
       s.values = JSON.parse(init.body).values;
       s.valueInputOption = url.searchParams.get('valueInputOption');
       return json(200, {});

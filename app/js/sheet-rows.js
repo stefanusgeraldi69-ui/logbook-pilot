@@ -11,6 +11,9 @@ export const DURATION_COLUMNS = ['Duration', 'SE', 'ME', 'PIC', 'Co-Pilot', 'Dua
   'Night', 'Actual Instrument', 'Hood', 'Synthetic', 'Total Duration'].map((n) => SHEET_HEADER.indexOf(n));
 
 const count = (v) => (v == null || v === '' ? '' : Number(v));
+// Typed text must stay text in Sheets (USER_ENTERED would turn "=1+1", "- go", "1/2" or "007"
+// into formulas, dates or numbers). A leading apostrophe is hidden by Sheets and keeps it literal.
+const text = (v) => (v == null || v === '' ? '' : `'${v}`);
 
 /**
  * Header + one row per entry, oldest first. Durations as "H:MM" text (Sheets reads them as durations
@@ -23,11 +26,11 @@ export function entriesToSheetRows(entries, fmt = formatHM) {
   return [SHEET_HEADER, ...sorted.map((e) => {
     const c = computeColumns(e);
     return [
-      e.date, e.stage, e.kind, e.role, e.aircraftType, e.engine, e.reg, e.device, e.instructionType,
-      e.from, e.to, e.depTime, e.arrTime, t(e.durationMin),
+      e.date, text(e.stage), text(e.kind), text(e.role), text(e.aircraftType), text(e.engine), text(e.reg),
+      text(e.device), text(e.instructionType), text(e.from), text(e.to), e.depTime, e.arrTime, t(e.durationMin),
       count(e.toDay), count(e.toNight), count(e.ldgDay), count(e.ldgNight), count(e.instrAppr),
       t(c.se), t(c.me), t(c.pic), t(c.copilot), t(c.dual), t(c.instructor), t(c.xc), t(c.night),
-      t(c.actual), t(c.hood), t(c.synthetic), t(c.totalDuration), e.student, e.remarks, e.officeRemark,
+      t(c.actual), t(c.hood), t(c.synthetic), t(c.totalDuration), text(e.student), text(e.remarks), text(e.officeRemark),
     ].map((v) => (v == null ? '' : v));
   })];
 }

@@ -66,20 +66,47 @@ export function createDriveClient({ auth, fetchImpl = (...a) => fetch(...a) }) {
     return (await callJson(`${UPLOAD}/files?uploadType=multipart&fields=id`, { method: 'POST', body })).id;
   }
 
-  async function formatSheet(sheetId) {
+  async function tabs(spreadsheetId) {
+    const r = await callJson(`${SHEETS}/${encodeURIComponent(spreadsheetId)}?fields=${encodeURIComponent('sheets.properties(sheetId,title,gridProperties.columnCount)')}`);
+    return (r.sheets || []).map((s) => s.properties);
+  }
+
+  const batch = (spreadsheetId, requests) =>
+    callJson(`${SHEETS}/${encodeURIComponent(spreadsheetId)}:batchUpdate`, jsonInit('POST', { requests }));
+
+  /**
+   * Make sure the Logbook tab exists, is at least 34 columns wide (never shrunk, so the user's
+   * own columns to the right survive) and has its header and duration formats. Idempotent.
+   * `fresh`: the spreadsheet was just created, so its only tab can simply be renamed.
+   */
+  async function formatSheet(spreadsheetId, { fresh = false } = {}) {
+    let list = await tabs(spreadsheetId);
+    let tab = list.find((t) => t.title === TAB);
+    if (!tab) {
+      const first = list[0];
+      await batch(spreadsheetId, [fresh && first
+        ? { updateSheetProperties: { properties: { sheetId: first.sheetId, title: TAB }, fields: 'title' } }
+        : { addSheet: { properties: { title: TAB } } }]);
+      list = await tabs(spreadsheetId);
+      tab = list.find((t) => t.title === TAB);
+    }
+    const id = tab.sheetId;
+    const width = tab.gridProperties?.columnCount ?? 26;
     const requests = [
-      // A new sheet has 26 columns (A–Z); the logbook needs 34 before formatting columns beyond Z.
-      { updateSheetProperties: { properties: { sheetId: 0, title: TAB, gridProperties: { frozenRowCount: 1, columnCount: SHEET_HEADER.length } }, fields: 'title,gridProperties.frozenRowCount,gridProperties.columnCount' } },
-      { repeatCell: { range: { sheetId: 0, startRowIndex: 0, endRowIndex: 1 }, cell: { userEnteredFormat: { textFormat: { bold: true } } }, fields: 'userEnteredFormat.textFormat.bold' } },
+      ...(width < SHEET_HEADER.length
+        ? [{ appendDimension: { sheetId: id, dimension: 'COLUMNS', length: SHEET_HEADER.length - width } }]
+        : []),
+      { updateSheetProperties: { properties: { sheetId: id, gridProperties: { frozenRowCount: 1 } }, fields: 'gridProperties.frozenRowCount' } },
+      { repeatCell: { range: { sheetId: id, startRowIndex: 0, endRowIndex: 1 }, cell: { userEnteredFormat: { textFormat: { bold: true } } }, fields: 'userEnteredFormat.textFormat.bold' } },
       ...DURATION_COLUMNS.map((col) => ({
         repeatCell: {
-          range: { sheetId: 0, startRowIndex: 1, startColumnIndex: col, endColumnIndex: col + 1 },
+          range: { sheetId: id, startRowIndex: 1, startColumnIndex: col, endColumnIndex: col + 1 },
           cell: { userEnteredFormat: { numberFormat: { type: 'TIME', pattern: '[h]:mm' } } },
           fields: 'userEnteredFormat.numberFormat',
         },
       })),
     ];
-    await callJson(`${SHEETS}/${sheetId}:batchUpdate`, jsonInit('POST', { requests }));
+    await batch(spreadsheetId, requests);
   }
 
   async function ensureOne(role, knownId, create) {
@@ -100,7 +127,7 @@ export function createDriveClient({ auth, fetchImpl = (...a) => fetch(...a) }) {
         () => createMeta({ name: NAMES.backups, mimeType: FOLDER, parents: [folderId], appProperties: { logbookPilot: 'backups' } }));
       const sheetId = await ensureOne('sheet', known.sheetId, async () => {
         const id = await createMeta({ name: NAMES.sheet, mimeType: SPREADSHEET, parents: [folderId], appProperties: { logbookPilot: 'sheet' } });
-        await formatSheet(id);
+        await formatSheet(id, { fresh: true });
         return id;
       });
       const backupFileId = await ensureOne('backup', known.backupFileId,

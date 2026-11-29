@@ -25,7 +25,7 @@ function syncBanner(state, actions) {
   const last = state.settings.lastSyncAt ? new Date(state.settings.lastSyncAt) : null;
   const stale = !last || Date.now() - last.getTime() > 7 * 24 * 3600 * 1000;
   if (!stale) return null;
-  const text = last ? `Belum Synchronize sejak ${last.toLocaleDateString('id-ID')}.` : 'Data belum pernah di-Synchronize ke laptop.';
+  const text = last ? `Belum Synchronize sejak ${last.toLocaleDateString('id-ID')}.` : 'Data belum pernah di-Synchronize ke Google Drive.';
   return h('div', { class: 'banner' }, h('span', {}, text), h('button', { class: 'btn', onclick: () => actions.sync() }, 'Sync'));
 }
 

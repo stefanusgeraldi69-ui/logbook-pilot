@@ -34,6 +34,7 @@ export async function fetchStageValues(fetchImpl = (...a) => fetch(...a)) {
   }
   if (!res.ok) throw new Error(`Daftar stage tidak bisa diambil (HTTP ${res.status})`);
   const values = parseCsv(await res.text()).filter((r) => r.some((v) => String(v).trim()));
+  if (String(values[0]?.[0] ?? '').trim() !== 'Stage') throw new Error('Daftar stage tidak dikenali (kolom pertama harus "Stage")');
   if (values.length < 2) throw new Error('Daftar stage kosong');
   return values;
 }
