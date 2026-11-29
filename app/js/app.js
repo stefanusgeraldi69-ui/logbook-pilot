@@ -2,6 +2,7 @@ import { openDb, listEntries, getKv, setKv, retryOnce } from './db.js';
 import { loadSettings, saveSettings } from './settings.js';
 import { normalizeStageRows } from './stages.js';
 import { createSyncClient, syncBlockReason } from './sync.js';
+import { fetchStageValues, shouldRefreshStages } from './stages-remote.js';
 import { serializeBackup, entriesToCsv } from './backup.js';
 import { toast } from './ui/dom.js';
 import * as home from './ui/home.js';
@@ -18,6 +19,22 @@ async function loadStages() {
   if (Array.isArray(cached) && cached.length > 1) return normalizeStageRows(cached);
   const res = await fetch('data/stages-snapshot.json');
   return normalizeStageRows((await res.json()).values);
+}
+
+/** Pull the shared Stage Database (public CSV) at most once a day; failures keep the cached list. */
+async function refreshStagesInBackground(force = false) {
+  try {
+    const last = await dbCall((db) => getKv(db, 'stagesFetchedAt'));
+    if (!force && !shouldRefreshStages(last)) return false;
+    const values = await fetchStageValues();
+    await dbCall((db) => setKv(db, 'stages', values));
+    await dbCall((db) => setKv(db, 'stagesFetchedAt', new Date().toISOString()));
+    state.stages = normalizeStageRows(values);
+    return true;
+  } catch (err) {
+    if (force) throw err;
+    return false;
+  }
 }
 
 async function reopenDb() {
@@ -91,7 +108,8 @@ const actions = {
     }
   },
   async reloadStages() {
-    state.stages = await loadStages();
+    await refreshStagesInBackground(true);
+    return state.stages.length;
   },
 };
 
@@ -133,6 +151,7 @@ async function start() {
   state.stages = await loadStages();
   window.addEventListener('hashchange', render);
   await render();
+  refreshStagesInBackground();
 }
 
 start().catch((err) => {
