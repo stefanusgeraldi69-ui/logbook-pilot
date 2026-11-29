@@ -30,9 +30,9 @@ function syncBanner(state, actions) {
 }
 
 export function render(root, state, actions) {
-  const mode = state.settings.personalTimeFormat;
+  const mode = 'hhmm'; // The app shows hours:minutes; decimal is only a PDF option (Rekap).
   const ym = yearMonthOf();
-  // Display units (tenths in decimal mode), summed per row exactly like the PDF.
+  // Hours:minutes everywhere in the app.
   const s = summarize(state.entries, state.settings.opening, ym, mode);
   const units = (v) => (mode === 'decimal' ? formatTenths(v) : formatHM(v));
   const [hh, ff] = splitCell(s.total.totalDuration, mode);
@@ -51,7 +51,7 @@ export function render(root, state, actions) {
       h('strong', {}, `+${units(s.month.totalDuration)}`)));
 
   const cols = h('section', { class: 'cols', 'aria-label': `Rekap ${monthLabel(ym)}` },
-    CATEGORIES.map(([k, label]) => h('div', {}, h('small', {}, label), h('b', {}, units(s.month[k])))));
+    CATEGORIES.map(([k, label]) => h('div', { class: `c-${k}` }, h('small', {}, label), h('b', {}, units(s.month[k])))));
 
   const sorted = sortEntries(state.entries).reverse();
   let body;

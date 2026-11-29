@@ -35,18 +35,12 @@ export function render(root, state, actions) {
         value: s.instructorName, placeholder: 'Misal ST', autocapitalize: 'characters',
         onchange: (ev) => save({ instructorName: ev.target.value.trim() }),
       })),
-      h('div', { class: 'field' }, h('span', {}, 'Format waktu logbook pribadi'),
-        h('div', { class: 'segmented', role: 'group', 'aria-label': 'Format waktu' },
-          [['decimal', 'Jam desimal (1.5)'], ['hhmm', 'Jam:menit (1:30)']].map(([v, l]) => h('button', {
-            type: 'button', 'aria-pressed': String(s.personalTimeFormat === v),
-            onclick: async () => { await save({ personalTimeFormat: v }); paint(); },
-          }, l)))),
-      h('p', { class: 'hint' }, 'Laporan kantor selalu memakai jam:menit.'));
+      h('p', { class: 'hint' }, 'Semua jam di aplikasi memakai jam:menit. Format desimal bisa dipilih saat mencetak PDF logbook pribadi di Rekap.'));
   }
 
   function openingCard() {
     const s = state.settings;
-    const mode = s.personalTimeFormat;
+    const mode = 'hhmm';
     const texts = openingToInputs(s.opening.values, mode);
     const inputs = {};
     const onChange = async () => {
@@ -58,7 +52,7 @@ export function render(root, state, actions) {
     };
     return h('section', { class: 'card stack' },
       h('h2', {}, 'Saldo awal dari buku fisik'),
-      h('p', { class: 'hint' }, `Salin angka "Total to Date" dari halaman terakhir buku logbook. Format: ${mode === 'decimal' ? 'desimal, misal 269.5' : 'jam:menit, misal 269:30'}.`),
+      h('p', { class: 'hint' }, 'Salin angka "Total to Date" dari halaman terakhir buku logbook. Boleh jam:menit (269:30) atau desimal seperti di buku (269.5); tampil sebagai jam:menit.'),
       openingErrors.length ? h('div', { class: 'errors', role: 'alert' }, h('ul', {}, openingErrors.map((e) => h('li', {}, e)))) : null,
       field('Per tanggal', h('input', {
         type: 'date', value: s.opening.asOf || '',

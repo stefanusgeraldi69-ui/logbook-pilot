@@ -303,3 +303,158 @@ details.more[open] summary { margin-bottom: 10px; }
   .toast { animation: toast-in 160ms ease-out; }
   @keyframes toast-in { from { opacity: 0; transform: translate(-50%, 6px); } }
 }
+
+/* ---------- Visual refresh: aeronautical chart ---------- */
+:root {
+  --navy: #12305A;
+  --cat-pic: #1F5FA8;
+  --cat-instructor: #12305A;
+  --cat-dual: #0F8A7E;
+  --cat-synthetic: #B5267B;
+  --cat-night: #4B3FA6;
+  --cat-xc: #2E7D32;
+  --cat-hood: #B26A00;
+  --cat-actual: #C2410C;
+  --shadow: 0 1px 2px rgba(18, 48, 90, 0.06), 0 6px 18px rgba(18, 48, 90, 0.07);
+  --grid-line: rgba(31, 95, 168, 0.06);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --navy: #0B1A2E;
+    --cat-pic: #6FA8F0; --cat-instructor: #A9C7F5; --cat-dual: #4FD1C5; --cat-synthetic: #E06AB0;
+    --cat-night: #A99BFF; --cat-xc: #7CD68A; --cat-hood: #F2B34C; --cat-actual: #FF8A5B;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 22px rgba(0, 0, 0, 0.25);
+    --grid-line: rgba(111, 168, 240, 0.05);
+  }
+}
+
+/* Faint latitude/longitude graticule, like chart paper. */
+body {
+  background-color: var(--paper);
+  background-image:
+    linear-gradient(var(--grid-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+  background-size: 32px 32px;
+  background-attachment: fixed;
+}
+.topbar h1 { font-family: var(--font-num); font-weight: 700; font-size: 24px; letter-spacing: 0; }
+.card h2, details.more summary { font-family: var(--font-num); font-weight: 700; font-size: 14px; color: var(--blue); }
+.card, .list, .hero, .cols { box-shadow: var(--shadow); border-color: transparent; }
+.card { border-radius: 18px; padding: 16px; }
+
+/* Hero: airspace-blue panel with chart grid and the split hour cell in white. */
+.hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: 22px;
+  padding: 18px 18px 16px;
+  color: #fff;
+  background-color: var(--cat-pic);
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.09) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.09) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .hero { background-color: #1B4C8A; }
+}
+.hero::after {
+  /* A dashed track line with a waypoint, like a planned route on the chart. */
+  content: '';
+  position: absolute;
+  right: -30px;
+  top: 26px;
+  width: 190px;
+  height: 110px;
+  border-top: 2px dashed rgba(255, 255, 255, 0.45);
+  border-right: 2px dashed rgba(255, 255, 255, 0.45);
+  border-radius: 0 60px 0 0;
+  pointer-events: none;
+}
+.hero-label, .hero-unit, .hero-month span { color: rgba(255, 255, 255, 0.82); }
+.hero .splitcell { border-color: #fff; background: rgba(255, 255, 255, 0.1); }
+.hero .splitcell .h { color: #fff; }
+.hero .splitcell .f { border-left-color: #fff; color: #CFE2FF; }
+.hero-month { border-top-color: rgba(255, 255, 255, 0.25); }
+.hero-month strong { color: #fff; }
+
+/* Category tiles with a colour marker. */
+.cols { gap: 0; border-radius: 16px; }
+.cols div { position: relative; padding: 10px 6px 9px; }
+.cols div::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 6px;
+  width: 18px;
+  height: 3px;
+  border-radius: 2px;
+  transform: translateX(-50%);
+  background: var(--c, var(--blue));
+}
+.cols small { margin-top: 4px; }
+.cols .c-pic { --c: var(--cat-pic); } .cols .c-instructor { --c: var(--cat-instructor); }
+.cols .c-dual { --c: var(--cat-dual); } .cols .c-synthetic { --c: var(--cat-synthetic); }
+.cols .c-night { --c: var(--cat-night); } .cols .c-xc { --c: var(--cat-xc); }
+.cols .c-hood { --c: var(--cat-hood); } .cols .c-actual { --c: var(--cat-actual); }
+
+/* Entry rows: colour rail (blue flight, magenta sim) and a stage chip. */
+.list { border-radius: 18px; }
+.row { position: relative; padding-left: 18px; }
+.row::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 10px;
+  bottom: 10px;
+  width: 4px;
+  border-radius: 0 3px 3px 0;
+  background: var(--blue);
+}
+.row.sim::before { background: var(--magenta); }
+.row .stage {
+  justify-self: start;
+  padding: 3px 8px;
+  border-radius: 8px;
+  background: var(--blue-soft);
+  color: var(--blue);
+  font-size: 14px;
+}
+.row.sim .stage { background: var(--magenta-soft); color: var(--magenta); }
+.row:active { background: var(--blue-soft); }
+.day h2 { font-family: var(--font-num); letter-spacing: 0.02em; }
+
+/* Form controls */
+.input, .field input, .field select, .field textarea { border-radius: 12px; background: var(--surface); border: 1.5px solid var(--line); }
+.input:focus, .field input:focus, .field select:focus, .field textarea:focus { outline: none; border-color: var(--blue); box-shadow: 0 0 0 3px var(--blue-soft); }
+.segmented { border-radius: 12px; padding: 3px; gap: 3px; border: 0; background: var(--line); }
+.segmented button { border-radius: 9px; min-height: 38px; }
+.segmented button + button { border-left: 0; }
+.segmented button[aria-pressed="true"] { box-shadow: 0 1px 3px rgba(18, 48, 90, 0.25); }
+.stepper { border-radius: 12px; background: var(--surface); border: 1.5px solid var(--line); }
+.btn { border-radius: 12px; }
+.btn.primary { box-shadow: 0 4px 12px rgba(31, 95, 168, 0.28); }
+.btn.ghost { border-color: transparent; background: transparent; color: var(--muted); min-width: 40px; }
+
+/* Hours + minutes boxes */
+.hm { display: flex; align-items: center; gap: 6px; }
+.hm input { width: 5.2rem; text-align: center; font-family: var(--font-num); font-size: 18px; }
+.hm small { color: var(--muted); font-size: 13px; margin-right: 8px; }
+
+/* Stage picker */
+.picker-results { border-radius: 12px; margin-top: 0; margin-bottom: 8px; }
+.picker-results[hidden] { display: none; }
+.picker-empty { padding: 10px 12px; margin: 0; }
+.stage-chosen .chosen b { display: block; font-size: 26px; color: var(--blue); }
+.eyebrow { font-size: 12px; color: var(--muted); }
+.chosen-actions { display: flex; gap: 4px; }
+.inline-add { margin-top: 10px; padding: 12px; border-radius: 12px; background: var(--blue-soft); display: grid; gap: 10px; }
+
+/* Translucent tab bar */
+.tabbar {
+  background: color-mix(in srgb, var(--surface) 82%, transparent);
+  -webkit-backdrop-filter: saturate(160%) blur(14px);
+  backdrop-filter: saturate(160%) blur(14px);
+}
+.fab { box-shadow: 0 8px 22px rgba(31, 95, 168, 0.4), 0 0 0 4px color-mix(in srgb, var(--paper) 70%, transparent); }
+.banner { border-radius: 14px; box-shadow: var(--shadow); }

@@ -13,6 +13,18 @@ function makeId() {
   return `id-${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
 
+/**
+ * Indonesian registration shorthand: "arb" → "PK-ARB", "pkarb" / "PK ARB" → "PK-ARB".
+ * Anything else is only upper-cased (foreign or unusual registrations stay as typed).
+ */
+export function normalizeReg(input) {
+  const s = String(input ?? '').trim().toUpperCase();
+  const compact = s.replace(/[\s-]/g, '');
+  if (/^[A-Z]{3}$/.test(compact)) return `PK-${compact}`;
+  if (/^PK[A-Z]{3}$/.test(compact)) return `PK-${compact.slice(2)}`;
+  return s;
+}
+
 export function newEntry(overrides = {}) {
   return {
     id: makeId(),

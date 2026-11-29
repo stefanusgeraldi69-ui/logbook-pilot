@@ -6,7 +6,8 @@ import { buildOfficeReport } from '../report-office.js';
 import { renderOfficePdf } from '../pdf-office.js';
 import { renderPersonalPdf } from '../pdf-personal.js';
 import { sharePdf } from '../share.js';
-import { formatHM, formatTenths } from '../time.js';
+import { formatHM } from '../time.js';
+import { saveSettings } from '../settings.js';
 import { periodFor } from './period.js';
 import { monthLabel, yearMonthOf, isoDateOf } from './format.js';
 
@@ -16,8 +17,10 @@ const CHOICES = [['this-month', 'Bulan ini'], ['month', 'Bulan'], ['range', 'Ren
 const ui = { choice: 'this-month', month: yearMonthOf(), from: `${yearMonthOf()}-01`, to: isoDateOf() };
 
 export function render(root, state, actions) {
-  const mode = state.settings.personalTimeFormat;
-  const fmt = (key, v) => (isTimeKey(key) ? (mode === 'decimal' ? formatTenths(v) : formatHM(v)) : String(v));
+  // The screen always shows hours:minutes; decimal is only a format choice for the personal PDF.
+  const mode = 'hhmm';
+  const fmt = (key, v) => (isTimeKey(key) ? formatHM(v) : String(v));
+  let pdfMode = state.settings.personalTimeFormat === 'hhmm' ? 'hhmm' : 'decimal';
 
   function jsPDF() {
     const ctor = window.jspdf?.jsPDF;
@@ -36,9 +39,17 @@ export function render(root, state, actions) {
     await sharePdf(doc, `Instructor-Log-${sel.yearMonth}.pdf`);
   }
 
-  async function personalPdf(sel, pages) {
-    const doc = renderPersonalPdf(pages, { mode, title: 'PILOT LOGBOOK' }, jsPDF());
+  async function personalPdf(sel) {
+    const pages = buildPersonalPages(state.entries, state.settings.opening, sel.period, pdfMode);
+    const doc = renderPersonalPdf(pages, { mode: pdfMode, title: 'PILOT LOGBOOK' }, jsPDF());
     await sharePdf(doc, `Logbook-${sel.suffix}.pdf`);
+  }
+
+  async function rememberPdfMode(v) {
+    pdfMode = v;
+    state.settings = { ...state.settings, personalTimeFormat: v };
+    try { await actions.dbCall((db) => saveSettings(db, state.settings)); } catch { /* only a preference */ }
+    paint();
   }
 
   function paint() {
@@ -81,12 +92,22 @@ export function render(root, state, actions) {
     };
 
     const buttons = h('section', { class: 'stack' },
-      h('button', {
-        type: 'button', class: 'btn primary block', disabled: !sel.yearMonth,
-        onclick: runSafe(() => officePdf(sel)),
-      }, 'PDF Kantor (Instructor Log)'),
-      !sel.yearMonth ? h('p', { class: 'hint' }, 'PDF Kantor dibuat per bulan. Pilih "Bulan ini" atau "Pilih bulan".') : null,
-      h('button', { type: 'button', class: 'btn block', disabled: !valid, onclick: runSafe(() => personalPdf(sel, pages)) }, 'PDF Logbook Pribadi'));
+      h('section', { class: 'card stack' },
+        h('h2', {}, 'PDF Kantor'),
+        h('p', { class: 'hint' }, 'Instructor Log per bulan, jam ditulis jam:menit.'),
+        h('button', {
+          type: 'button', class: 'btn primary block', disabled: !sel.yearMonth,
+          onclick: runSafe(() => officePdf(sel)),
+        }, 'Buat PDF Kantor'),
+        !sel.yearMonth ? h('p', { class: 'hint' }, 'PDF Kantor dibuat per bulan. Pilih "Bulan ini" atau "Bulan".') : null),
+      h('section', { class: 'card stack' },
+        h('h2', {}, 'PDF Logbook Pribadi'),
+        h('div', { class: 'field' }, h('span', {}, 'Format jam di PDF'),
+          h('div', { class: 'segmented', role: 'group', 'aria-label': 'Format jam di PDF' },
+            [['decimal', 'Desimal (1.5)'], ['hhmm', 'Jam:menit (1:30)']].map(([v, l]) => h('button', {
+              type: 'button', 'aria-pressed': String(pdfMode === v), onclick: () => rememberPdfMode(v),
+            }, l)))),
+        h('button', { type: 'button', class: 'btn primary block', disabled: !valid, onclick: runSafe(() => personalPdf(sel)) }, 'Buat PDF Logbook Pribadi')));
 
     root.replaceChildren(
       h('header', { class: 'topbar' }, h('h1', {}, 'Rekap')),
