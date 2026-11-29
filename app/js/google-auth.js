@@ -46,6 +46,10 @@ export function createGoogleAuth({ clientId, scope, loadGis = defaultLoader, now
   }
 
   return {
+    /** Load the Google script early so a later tap can open the login window right away. */
+    preload() {
+      return loadGis().catch(() => {});
+    },
     /** A valid access token; asks Google only when interactive (must run inside a user tap). */
     async getToken({ interactive = false, hint } = {}) {
       if (token && now() < expiresAt) return token;

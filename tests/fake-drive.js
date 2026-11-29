@@ -66,7 +66,20 @@ export function createFakeDrive({ unauthorizedTimes = 0, email = 'pilot@example.
       return json(200, { id: f.id });
     }
     if ((m = url.pathname.match(/^\/v4\/spreadsheets\/([^/:]+):batchUpdate$/)) && method === 'POST') {
-      sheets.get(m[1]).batch.push(JSON.parse(init.body));
+      const s = sheets.get(m[1]);
+      const body = JSON.parse(init.body);
+      // Like Google: a new sheet has 26 columns, and every request is checked in order against the grid.
+      let columns = s.columnCount || 26;
+      for (const [i, r] of body.requests.entries()) {
+        const props = r.updateSheetProperties?.properties;
+        if (props?.gridProperties?.columnCount) columns = props.gridProperties.columnCount;
+        const range = r.repeatCell?.range;
+        if (range && (range.endColumnIndex ?? 0) > columns) {
+          return json(400, { error: { message: `Invalid requests[${i}].repeatCell: Range exceeds grid limits` } });
+        }
+      }
+      s.columnCount = columns;
+      s.batch.push(body);
       return json(200, {});
     }
     if ((m = url.pathname.match(/^\/v4\/spreadsheets\/([^/]+)\/values\/(.+):clear$/)) && method === 'POST') {

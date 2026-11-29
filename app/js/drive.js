@@ -68,7 +68,8 @@ export function createDriveClient({ auth, fetchImpl = (...a) => fetch(...a) }) {
 
   async function formatSheet(sheetId) {
     const requests = [
-      { updateSheetProperties: { properties: { sheetId: 0, title: TAB, gridProperties: { frozenRowCount: 1 } }, fields: 'title,gridProperties.frozenRowCount' } },
+      // A new sheet has 26 columns (A–Z); the logbook needs 34 before formatting columns beyond Z.
+      { updateSheetProperties: { properties: { sheetId: 0, title: TAB, gridProperties: { frozenRowCount: 1, columnCount: SHEET_HEADER.length } }, fields: 'title,gridProperties.frozenRowCount,gridProperties.columnCount' } },
       { repeatCell: { range: { sheetId: 0, startRowIndex: 0, endRowIndex: 1 }, cell: { userEnteredFormat: { textFormat: { bold: true } } }, fields: 'userEnteredFormat.textFormat.bold' } },
       ...DURATION_COLUMNS.map((col) => ({
         repeatCell: {
@@ -134,6 +135,8 @@ export function createDriveClient({ auth, fetchImpl = (...a) => fetch(...a) }) {
 
     /** Replace the Logbook tab with `rows` (header first). */
     async writeSheet(ids, rows) {
+      // Idempotent: also repairs a sheet left unformatted by an earlier failed attempt.
+      await formatSheet(ids.sheetId);
       const id = encodeURIComponent(ids.sheetId);
       await callJson(`${SHEETS}/${id}/values/${encodeURIComponent(`${TAB}!A:${LAST_COL}`)}:clear`, jsonInit('POST', {}));
       await callJson(`${SHEETS}/${id}/values/${encodeURIComponent(`${TAB}!A1`)}?valueInputOption=USER_ENTERED`,

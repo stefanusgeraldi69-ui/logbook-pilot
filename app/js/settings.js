@@ -5,14 +5,14 @@ export const DEFAULT_SETTINGS = {
   personalTimeFormat: 'decimal',
   opening: { asOf: '', values: {} },
   aircraftTypes: [{ type: 'PA28-181', engine: 'SE' }, { type: 'PA28-161', engine: 'SE' }],
-  syncUrl: '',
-  syncToken: '',
+  drive: null,
   lastSyncAt: null,
   logos: { left: null, right: null },
 };
 
 export async function loadSettings(db) {
-  const stored = (await getKv(db, 'settings')) || {};
+  // syncUrl/syncToken came from the Apps Script version and are no longer used.
+  const { syncUrl, syncToken, ...stored } = (await getKv(db, 'settings')) || {};
   return {
     ...DEFAULT_SETTINGS,
     ...stored,

@@ -2,7 +2,7 @@ import { test, eq, ok, throws, rejects } from './harness.js';
 import { mk } from './fixtures.js';
 import { resolveDuration } from '../app/js/ui/duration-field.js';
 import { openingFromInputs } from '../app/js/ui/opening.js';
-import { syncBlockReason } from '../app/js/sync.js';
+import { syncBlockReason } from '../app/js/drive-sync.js';
 import { parseBackup, serializeBackup } from '../app/js/backup.js';
 import { openDb, putEntry, listEntries, replaceAllEntries, retryOnce } from '../app/js/db.js';
 import { DEFAULT_SETTINGS } from '../app/js/settings.js';

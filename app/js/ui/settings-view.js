@@ -1,9 +1,7 @@
 import { h } from './dom.js';
 import { saveSettings } from '../settings.js';
-import { replaceAllEntries, setKv } from '../db.js';
-import { createSyncClient } from '../sync.js';
+import { replaceAllEntries } from '../db.js';
 import { parseBackup, mergeRestoredSettings } from '../backup.js';
-import { normalizeStageRows } from '../stages.js';
 import { COLUMN_KEYS, COLUMN_LABELS } from '../columns.js';
 import { openingFromInputs, openingToInputs } from './opening.js';
 import { downscaleImage } from './image.js';
@@ -130,32 +128,45 @@ export function render(root, state, actions) {
       slot('left', 'Logo kiri'), slot('right', 'Logo kanan'));
   }
 
-  function syncCard() {
+  function driveCard() {
     const s = state.settings;
-    const urlInput = h('input', { value: s.syncUrl, type: 'url', placeholder: 'https://script.google.com/macros/s/.../exec', autocapitalize: 'off', onchange: (ev) => save({ syncUrl: ev.target.value.trim() }) });
-    const tokenInput = h('input', { value: s.syncToken, autocapitalize: 'off', autocomplete: 'off', spellcheck: false, onchange: (ev) => save({ syncToken: ev.target.value.trim() }) });
+    if (!s.drive) {
+      return h('section', { class: 'card stack' },
+        h('h2', {}, 'Google Drive'),
+        h('p', { class: 'hint' }, 'Sambungkan akun Google supaya logbook tersimpan di Drive Anda sendiri: folder "Logbook Pilot" berisi Google Sheet logbook dan file backup. Aplikasi hanya bisa melihat file yang dibuatnya sendiri.'),
+        h('button', {
+          type: 'button', class: 'btn primary block',
+          onclick: async (ev) => {
+            ev.target.disabled = true;
+            try {
+              const text = await actions.connectDrive();
+              actions.toast('Google Drive tersambung.');
+              const hasBackup = text && (() => { try { return parseBackup(text).entries.length > 0; } catch { return false; } })();
+              if (hasBackup && !state.entries.length) await applyBackup(text);
+            } catch (err) {
+              actions.toast(err.message, { error: true, ms: 7000 });
+            }
+            paint();
+          },
+        }, 'Sambungkan Google Drive'));
+    }
     const last = s.lastSyncAt ? new Date(s.lastSyncAt).toLocaleString('id-ID') : 'belum pernah';
-    const client = () => createSyncClient({ url: state.settings.syncUrl, token: state.settings.syncToken });
     return h('section', { class: 'card stack' },
-      h('h2', {}, 'Synchronize ke Google Drive'),
-      field('URL Web App', urlInput),
-      field('Token', tokenInput, 'URL dan token didapat dari langkah setup Apps Script (docs/SETUP.md).'),
+      h('h2', {}, 'Google Drive'),
+      h('p', { class: 'hint' }, `Tersambung: ${s.drive.email || 'akun Google'}`),
       !state.entries.length ? h('p', { class: 'hint' }, 'HP baru atau data hilang? Pulihkan dulu dari backup (di bawah) sebelum Synchronize.') : null,
       h('p', { class: 'hint' }, `Sync terakhir: ${last}`),
-      h('div', { class: 'grid2' },
-        h('button', {
-          type: 'button', class: 'btn',
-          onclick: async () => {
-            if (!state.settings.syncUrl || !state.settings.syncToken) { actions.toast('Isi URL dan token dulu.', { error: true }); return; }
-            try {
-              const values = await client().fetchStages();
-              actions.toast(`Terhubung. ${Math.max(0, values.length - 1)} stage ditemukan.`);
-            } catch (err) {
-              actions.toast(err.message, { error: true });
-            }
-          },
-        }, 'Tes koneksi'),
-        h('button', { type: 'button', class: 'btn primary', onclick: async () => { await actions.sync(); } }, 'Synchronize')));
+      h('button', { type: 'button', class: 'btn primary block', onclick: async () => { await actions.sync(); paint(); } }, 'Synchronize'),
+      s.drive.sheetId ? h('a', { class: 'btn block', href: `https://docs.google.com/spreadsheets/d/${encodeURIComponent(s.drive.sheetId)}`, target: '_blank', rel: 'noopener' }, 'Buka Google Sheet') : null,
+      h('button', {
+        type: 'button', class: 'btn danger block',
+        onclick: async () => {
+          if (!window.confirm('Putuskan Google Drive? File di Drive tidak dihapus.')) return;
+          await actions.disconnectDrive();
+          actions.toast('Google Drive diputuskan.');
+          paint();
+        },
+      }, 'Putuskan'));
   }
 
   async function applyBackup(text) {
@@ -199,9 +210,9 @@ export function render(root, state, actions) {
       h('button', {
         type: 'button', class: 'btn block',
         onclick: async () => {
-          if (!state.settings.syncUrl || !state.settings.syncToken) { actions.toast('Isi URL dan token Synchronize dulu.', { error: true }); return; }
           try {
-            const text = await createSyncClient({ url: state.settings.syncUrl, token: state.settings.syncToken }).fetchLatestBackup();
+            const text = await actions.fetchDriveBackup();
+            if (!text) { actions.toast('Belum ada backup di Google Drive.', { error: true }); return; }
             await applyBackup(text);
           } catch (err) {
             actions.toast(err.message, { error: true });
@@ -214,33 +225,26 @@ export function render(root, state, actions) {
   function stagesCard() {
     return h('section', { class: 'card stack' },
       h('h2', {}, 'Daftar stage'),
-      h('p', { class: 'hint' }, `${state.stages.length} stage tersimpan di HP. Daftar diperbarui otomatis setiap Synchronize.`),
+      h('p', { class: 'hint' }, `${state.stages.length} stage tersimpan di HP. Daftar diperbarui otomatis sekali sehari dari Stage Database PPI Curug.`),
       h('button', {
         type: 'button', class: 'btn block',
         onclick: async () => {
-          if (!state.settings.syncUrl || !state.settings.syncToken) { actions.toast('Isi URL dan token Synchronize dulu.', { error: true }); return; }
           try {
-            const values = await createSyncClient({ url: state.settings.syncUrl, token: state.settings.syncToken }).fetchStages();
-            if (!Array.isArray(values) || values.length < 2) throw new Error('Google Sheet tidak berisi stage.');
-            await actions.dbCall((db) => setKv(db, 'stages', values));
-            state.stages = normalizeStageRows(values);
-            actions.toast(`${state.stages.length} stage dimuat dari Google Sheet.`);
+            const n = await actions.reloadStages();
+            actions.toast(`${n} stage dimuat dari Stage Database.`);
             paint();
           } catch (err) {
             actions.toast(err.message, { error: true });
           }
         },
-      }, 'Muat ulang dari Google Sheet'));
+      }, 'Muat ulang daftar stage'));
   }
 
   function build() {
     return [
       h('header', { class: 'topbar' }, h('h1', {}, 'Pengaturan')),
-      profileCard(), syncCard(), openingCard(), aircraftCard(), logoCard(), restoreCard(), stagesCard(),
-      // Temporary: Google login test (removed once the Drive version ships).
-      h('section', { class: 'card stack' },
-        h('h2', {}, 'Uji login Google (sementara)'),
-        h('a', { class: 'btn block', href: 'spike-login.html' }, 'Buka halaman uji login')),
+      profileCard(), driveCard(), openingCard(), aircraftCard(), logoCard(), restoreCard(), stagesCard(),
+      h('p', { class: 'hint', style: 'text-align:center' }, h('a', { href: 'privacy.html' }, 'Kebijakan privasi')),
     ];
   }
 

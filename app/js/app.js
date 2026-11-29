@@ -1,9 +1,11 @@
 import { openDb, listEntries, getKv, setKv, retryOnce } from './db.js';
 import { loadSettings, saveSettings } from './settings.js';
 import { normalizeStageRows } from './stages.js';
-import { createSyncClient, syncBlockReason } from './sync.js';
 import { fetchStageValues, shouldRefreshStages } from './stages-remote.js';
-import { serializeBackup, entriesToCsv } from './backup.js';
+import { GOOGLE_CLIENT_ID, DRIVE_SCOPE } from './config.js';
+import { createGoogleAuth } from './google-auth.js';
+import { createDriveClient } from './drive.js';
+import { syncToDrive, findRemoteBackup, syncBlockReason } from './drive-sync.js';
 import { toast } from './ui/dom.js';
 import * as home from './ui/home.js';
 import * as entryForm from './ui/entry-form.js';
@@ -13,6 +15,20 @@ import * as settings from './ui/settings-view.js';
 const state = { db: null, settings: null, entries: [], stages: [] };
 const views = { home, entryForm, recap, settings };
 let syncing = false;
+
+const googleAuth = createGoogleAuth({ clientId: GOOGLE_CLIENT_ID, scope: DRIVE_SCOPE });
+const drive = createDriveClient({
+  auth: {
+    getToken: (opts) => googleAuth.getToken({ ...opts, hint: state.settings?.drive?.email }),
+    clear: () => googleAuth.clear(),
+  },
+});
+
+async function saveDrive(patch) {
+  const latest = await dbCall((db) => loadSettings(db));
+  await dbCall((db) => saveSettings(db, { ...latest, ...patch }));
+  await refresh();
+}
 
 async function loadStages() {
   const cached = await getKv(state.db, 'stages');
@@ -65,10 +81,11 @@ const actions = {
     else location.hash = hash;
   },
   toast,
+  /** Must be called from a tap: it may open the Google login window. */
   async sync() {
     const s = state.settings;
-    if (!s.syncUrl || !s.syncToken) {
-      toast('Isi URL dan token Synchronize di Pengaturan dulu.', { error: true });
+    if (!s.drive) {
+      toast('Sambungkan Google Drive di Pengaturan dulu.', { error: true });
       actions.navigate('#/settings');
       return;
     }
@@ -82,30 +99,41 @@ const actions = {
       return;
     }
     syncing = true;
-    toast('Synchronize berjalan…', { ms: 20000 });
+    toast('Synchronize berjalan…', { ms: 30000 });
     try {
-      const client = createSyncClient({ url: s.syncUrl, token: s.syncToken });
-      const { savedAt } = await client.pushBackup(serializeBackup(state.entries, s), entriesToCsv(state.entries));
+      const { ids, savedAt } = await syncToDrive({ entries: state.entries, settings: s, drive });
       // Re-read settings: they may have been edited while the upload was running.
-      const latest = await dbCall((db) => loadSettings(db));
-      await dbCall((db) => saveSettings(db, { ...latest, lastSyncAt: savedAt || new Date().toISOString() }));
-      try {
-        const values = await client.fetchStages();
-        if (Array.isArray(values) && values.length > 1) {
-          await dbCall((db) => setKv(db, 'stages', values));
-          state.stages = normalizeStageRows(values);
-        }
-      } catch {
-        // Backup already saved; a failed stage refresh keeps the cached list.
-      }
-      await refresh();
-      toast('Synchronize selesai. Data tersimpan di folder Logbook Pilot.');
+      await saveDrive({ drive: { ...s.drive, ...ids }, lastSyncAt: savedAt });
+      toast('Synchronize selesai. Google Sheet dan backup di Drive sudah diperbarui.');
       await render();
     } catch (err) {
-      toast(`Synchronize gagal: ${err.message}`, { error: true });
+      toast(`Synchronize gagal: ${err.message}`, { error: true, ms: 8000 });
     } finally {
       syncing = false;
     }
+  },
+
+  /**
+   * Connect Google Drive (from a tap). Creates or finds this app's files and offers to restore
+   * when the phone is empty and Drive already holds a backup. Returns the backup text, if any.
+   */
+  async connectDrive() {
+    const email = await drive.userEmail();
+    const { ids, text } = await findRemoteBackup({ settings: state.settings, drive });
+    await saveDrive({ drive: { ...ids, email } });
+    return text;
+  },
+
+  async disconnectDrive() {
+    await googleAuth.revoke();
+    await saveDrive({ drive: null });
+  },
+
+  /** Latest backup text in Drive (from a tap), or null. */
+  async fetchDriveBackup() {
+    if (!state.settings.drive) throw new Error('Sambungkan Google Drive dulu.');
+    const ids = await drive.ensureFiles(state.settings.drive);
+    return drive.readBackup(ids);
   },
   async reloadStages() {
     await refreshStagesInBackground(true);
@@ -152,6 +180,7 @@ async function start() {
   window.addEventListener('hashchange', render);
   await render();
   refreshStagesInBackground();
+  if (state.settings.drive) googleAuth.preload();
 }
 
 start().catch((err) => {

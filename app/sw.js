@@ -8,7 +8,8 @@ const FILES = [
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
   'js/app.js', 'js/backup.js', 'js/columns.js', 'js/db.js', 'js/entry.js', 'js/pdf-office.js', 'js/pdf-personal.js',
   'js/pdf-util.js', 'js/report-office.js', 'js/report-personal.js', 'js/settings.js', 'js/share.js', 'js/stages.js',
-  'js/sync.js', 'js/time.js', 'js/totals.js',
+  'js/time.js', 'js/totals.js', 'js/config.js', 'js/google-auth.js', 'js/drive.js', 'js/drive-sync.js',
+  'js/sheet-rows.js', 'js/stages-remote.js', 'privacy.html',
   'js/ui/dom.js', 'js/ui/duration-field.js', 'js/ui/entry-form.js', 'js/ui/format.js', 'js/ui/home.js', 'js/ui/image.js',
   'js/ui/opening.js', 'js/ui/period.js', 'js/ui/recap.js', 'js/ui/settings-view.js',
 ];

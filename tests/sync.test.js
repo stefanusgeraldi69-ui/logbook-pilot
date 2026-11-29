@@ -1,12 +1,13 @@
-import { test, eq, ok, throws, rejects } from './harness.js';
+import { test, eq, ok, throws } from './harness.js';
 import { mk } from './fixtures.js';
 import { DEFAULT_SETTINGS } from '../app/js/settings.js';
-import { serializeBackup, parseBackup, entriesToCsv } from '../app/js/backup.js';
-import { createSyncClient } from '../app/js/sync.js';
+import { serializeBackup, parseBackup, mergeRestoredSettings } from '../app/js/backup.js';
 
-test('backup round-trip tanpa token', () => {
-  const t = serializeBackup([mk({ id: 'a' })], { ...DEFAULT_SETTINGS, syncToken: 's3cret', syncUrl: 'u' });
-  ok(!t.includes('s3cret'));
+test('backup tanpa sambungan Drive dan waktu sync', () => {
+  const drive = { folderId: 'F', sheetId: 'S', backupFileId: 'B', backupsFolderId: 'BB', email: 'x@y.z' };
+  const t = serializeBackup([mk({ id: 'a' })], { ...DEFAULT_SETTINGS, drive, lastSyncAt: '2026-11-30' });
+  ok(!t.includes('"drive"'), 'no drive');
+  ok(!t.includes('lastSyncAt'), 'no lastSyncAt');
   eq(parseBackup(t).entries[0].id, 'a');
 });
 
@@ -16,16 +17,13 @@ test('backup rusak / versi lain ditolak', () => {
   throws(() => parseBackup(JSON.stringify({ app: 'logbook-pilot', version: 2, entries: [] })), 'Versi backup tidak didukung');
 });
 
-test('csv', () => {
-  const csv = entriesToCsv([mk({ date: '2024-02-05', durationMin: 75, remarks: 'a, "b"' })]);
-  const [head, row] = csv.trim().split('\n');
-  ok(head.startsWith('Date,Stage,Kind,Role,'));
-  ok(row.startsWith('2024-02-05,')); ok(row.includes(',01:15,')); ok(row.includes('"a, ""b"""'));
+test('restore mempertahankan sambungan Drive di HP ini', () => {
+  const drive = { folderId: 'F' };
+  eq(mergeRestoredSettings({ drive, lastSyncAt: 'a', instructorName: 'A' }, { instructorName: 'B', personalTimeFormat: 'hhmm' }),
+    { drive, lastSyncAt: 'a', instructorName: 'B', personalTimeFormat: 'hhmm' });
 });
 
-test('sync client: sukses, error server, offline', async () => {
-  const ok200 = (body) => async () => ({ json: async () => body });
-  eq(await createSyncClient({ url: 'u', token: 't', fetchImpl: ok200({ ok: true, values: [['Stage']] }) }).fetchStages(), [['Stage']]);
-  await rejects(() => createSyncClient({ url: 'u', token: 't', fetchImpl: ok200({ ok: false, error: 'Token salah' }) }).pushBackup('{}', ''), 'Token salah');
-  await rejects(() => createSyncClient({ url: 'u', token: 't', fetchImpl: async () => { throw new TypeError('x'); } }).pushBackup('{}', ''), 'Tidak bisa terhubung ke server sync');
+test('pengaturan default: belum tersambung, tanpa URL/token Apps Script', () => {
+  eq(DEFAULT_SETTINGS.drive, null);
+  ok(!('syncUrl' in DEFAULT_SETTINGS) && !('syncToken' in DEFAULT_SETTINGS), 'no apps script fields');
 });

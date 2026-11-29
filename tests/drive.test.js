@@ -80,6 +80,17 @@ test('401 sekali: token baru lalu diulang; 401 dua kali: pesan sesi berakhir', a
   await rejects(() => createDriveClient({ auth: fakeAuth(), fetchImpl: bad.fetchImpl }).ensureFiles({}), 'Sesi Google berakhir');
 });
 
+test('Sheet diperlebar ke 34 kolom; Sheet lama tanpa format ikut diformat saat ditulis', async () => {
+  const fake = createFakeDrive();
+  const client = createDriveClient({ auth: fakeAuth(), fetchImpl: fake.fetchImpl });
+  const ids = await client.ensureFiles({});
+  eq(fake.sheets.get(ids.sheetId).columnCount, 34);
+  // A sheet left unformatted by an earlier failed attempt:
+  const old = fake.create({ name: 'Logbook Pilot - Logbook', mimeType: 'application/vnd.google-apps.spreadsheet', parents: [ids.folderId], appProperties: { logbookPilot: 'sheet' } });
+  await client.writeSheet({ ...ids, sheetId: old.id }, [['Date']]);
+  eq(fake.sheets.get(old.id).columnCount, 34);
+});
+
 test('email akun', async () => {
   const fake = createFakeDrive({ email: 'gerald@example.com' });
   eq(await createDriveClient({ auth: fakeAuth(), fetchImpl: fake.fetchImpl }).userEmail(), 'gerald@example.com');
