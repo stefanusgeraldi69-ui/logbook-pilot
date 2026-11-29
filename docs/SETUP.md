@@ -4,16 +4,22 @@ Alamat aplikasi: **https://stefanusgeraldi69-ui.github.io/logbook-pilot/**
 
 ## Untuk instruktur
 
-### 1. Pasang di iPhone
+### 1. Pasang di HP
+
+**iPhone (Safari)**
 1. Buka alamat aplikasi di **Safari**.
 2. Ketuk **Share** (kotak dengan panah ke atas), lalu **Add to Home Screen**, lalu **Add**.
 3. Selalu buka aplikasi dari ikon pesawat biru di Home Screen. Data tersimpan di aplikasi Home Screen, bukan di tab Safari.
 
+**Android (Chrome)**
+1. Buka alamat aplikasi di **Chrome**.
+2. Ketuk tombol **Pasang** di banner atas aplikasi, atau menu **⋮** lalu **Install app** (atau **Add to Home screen**).
+3. Buka Logbook dari ikon di layar utama atau daftar aplikasi. Data tersimpan di aplikasi yang terpasang itu.
+
 ### 2. Isi Pengaturan
 1. **Nama instruktur**: seperti yang ditulis di Instructor Log (misal inisial).
-2. **Format waktu logbook pribadi**: jam desimal (1.5) atau jam:menit (1:30).
-3. **Saldo awal**: salin baris **Total to Date** dari halaman terakhir buku logbook fisik, dan isi "Per tanggal".
-4. **Tipe pesawat**: tambahkan kalau perlu (misal pesawat ME).
+2. **Saldo awal**: salin baris **Total to Date** dari halaman terakhir buku logbook fisik (boleh desimal seperti di buku), dan isi "Per tanggal".
+3. **Tipe pesawat, device simulator, type of instruction**: bisa ditambah dari Pengaturan atau langsung dari form ("+ Tambah…").
 
 ### 3. Sambungkan Google Drive
 1. Pengaturan → **Google Drive** → **Sambungkan Google Drive**.
@@ -27,7 +33,7 @@ Alamat aplikasi: **https://stefanusgeraldi69-ui.github.io/logbook-pilot/**
 ### 4. Pemakaian
 - Setelah terbang: ketuk **+**, cari stage (misal `AS1`), lengkapi, lalu **Simpan penerbangan**.
 - Sesekali (minimal seminggu sekali): ketuk **Synchronize**. Kadang muncul jendela login Google sebentar; itu normal.
-- Akhir bulan: **Rekap** → pilih bulan → **PDF Kantor (Instructor Log)** atau **PDF Logbook Pribadi** → Save to Files atau kirim.
+- Akhir bulan: **Rekap** → pilih bulan → **Buat PDF Kantor** (jam:menit) atau **Buat PDF Logbook Pribadi** (pilih format desimal atau jam:menit) → Save to Files atau kirim.
 - Ganti HP: pasang lagi, Sambungkan Google Drive dengan akun yang sama, lalu setujui pemulihan (atau Pengaturan → **Ambil backup terbaru dari Drive**).
 - Laptop (opsional): buka Google Sheet dari Drive, atau pasang Google Drive for Desktop supaya folder Logbook Pilot tersalin ke laptop.
 

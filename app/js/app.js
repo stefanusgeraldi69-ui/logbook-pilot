@@ -7,6 +7,7 @@ import { createGoogleAuth } from './google-auth.js';
 import { createDriveClient } from './drive.js';
 import { syncToDrive, findRemoteBackup, syncBlockReason } from './drive-sync.js';
 import { toast } from './ui/dom.js';
+import { watchInstallPrompt, onInstallChange } from './ui/install.js';
 import * as home from './ui/home.js';
 import * as entryForm from './ui/entry-form.js';
 import * as recap from './ui/recap.js';
@@ -190,6 +191,8 @@ function setupOffline() {
 }
 
 async function start() {
+  watchInstallPrompt();
+  onInstallChange(() => { if (parseRoute(location.hash).name === 'home') render(); });
   setupOffline();
   state.db = await openDb();
   await refresh();

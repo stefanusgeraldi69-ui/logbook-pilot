@@ -3,6 +3,7 @@ import { summarize } from '../totals.js';
 import { sortEntries, splitCell } from '../report-personal.js';
 import { formatHM, formatTenths } from '../time.js';
 import { fmtDuration, dayHeading, monthLabel, yearMonthOf } from './format.js';
+import { installBanner } from './install.js';
 
 const CATEGORIES = [
   ['pic', 'PIC'], ['instructor', 'Instructor'], ['dual', 'Dual'], ['synthetic', 'Sim'],
@@ -70,5 +71,6 @@ export function render(root, state, actions) {
       h('div', { class: 'list' }, list.map((e) => entryRow(e, mode)))));
   }
 
-  root.replaceChildren(header, syncBanner(state, actions) || '', hero, cols, ...[].concat(body));
+  const install = installBanner(() => render(root, state, actions));
+  root.replaceChildren(header, install || '', syncBanner(state, actions) || '', hero, cols, ...[].concat(body));
 }
