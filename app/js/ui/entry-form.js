@@ -49,12 +49,18 @@ export function render(root, state, actions, route) {
   let query = '';
   let addingType = false;
   let newType = { type: '', engine: 'SE' };
+  // Simulator device / type of instruction lists: saved choices plus anything used before.
+  const merged = (saved, used) => [...new Set([...(saved || []), ...used].map((v) => String(v).trim().toUpperCase()).filter(Boolean))];
+  const lists = {
+    device: merged(state.settings.devices, uniqueRecent(state.entries, 'device')),
+    instructionType: merged(state.settings.instructionTypes, uniqueRecent(state.entries, 'instructionType')),
+  };
+  const adding = { device: false, instructionType: false };
+  const newValue = { device: '', instructionType: '' };
   let errors = [];
 
   const regs = uniqueRecent(state.entries, 'reg');
-  const devices = uniqueRecent(state.entries, 'device');
   const students = uniqueRecent(state.entries, 'student');
-  const instrTypes = [...new Set(['FI DUAL', ...uniqueRecent(state.entries, 'instructionType')])];
 
   function paint() {
     const y = window.scrollY;
@@ -224,6 +230,57 @@ export function render(root, state, actions, route) {
     return h('div', { class: 'field' }, h('span', {}, 'Tipe pesawat'), select, adder);
   }
 
+  const SETTINGS_KEY = { device: 'devices', instructionType: 'instructionTypes' };
+
+  async function saveNewValue(key) {
+    const value = newValue[key].trim().toUpperCase();
+    if (!value) { actions.toast('Isi dulu yang mau ditambahkan.', { error: true }); return; }
+    const sk = SETTINGS_KEY[key];
+    const saved = state.settings[sk] || [];
+    if (!saved.includes(value)) {
+      state.settings = { ...state.settings, [sk]: [...saved, value] };
+      try {
+        await actions.dbCall((db) => saveSettings(db, state.settings));
+      } catch (err) {
+        actions.toast(`Gagal menyimpan: ${err.message}`, { error: true });
+        return;
+      }
+    }
+    if (!lists[key].includes(value)) lists[key].push(value);
+    draft[key] = value;
+    adding[key] = false;
+    newValue[key] = '';
+    paint();
+  }
+
+  /** Dropdown of saved values with a "+ Tambah" option that opens an inline add box. */
+  function listField(key, label, addLabel, placeholder) {
+    const values = [...lists[key]];
+    const cur = String(draft[key] || '').trim().toUpperCase();
+    if (cur && !values.includes(cur)) values.push(cur);
+    const select = h('select', {
+      'aria-label': label,
+      onchange: (ev) => {
+        if (ev.target.value === ADD_TYPE) { adding[key] = true; paint(); return; }
+        draft[key] = ev.target.value;
+      },
+    },
+    h('option', { value: '', selected: !cur && !adding[key] }, values.length ? `Pilih ${label.toLowerCase()}` : 'Belum ada, tambahkan dulu'),
+    values.map((v) => h('option', { value: v, selected: !adding[key] && v === cur }, v)),
+    h('option', { value: ADD_TYPE, selected: adding[key] }, `+ ${addLabel}…`));
+    const adder = adding[key]
+      ? h('div', { class: 'inline-add' },
+        h('input', {
+          value: newValue[key], placeholder, autocapitalize: 'characters', 'aria-label': addLabel,
+          oninput: (ev) => { newValue[key] = ev.target.value; },
+        }),
+        h('div', { class: 'grid2' },
+          h('button', { type: 'button', class: 'btn', onclick: () => { adding[key] = false; paint(); } }, 'Batal'),
+          h('button', { type: 'button', class: 'btn primary', onclick: () => saveNewValue(key) }, 'Simpan')))
+      : null;
+    return h('div', { class: 'field' }, h('span', {}, label), select, adder);
+  }
+
   function regInput() {
     return textInput('reg', {
       list: 'dl-reg', placeholder: 'ARB atau PK-ARB', autocapitalize: 'characters', autocomplete: 'off',
@@ -302,9 +359,9 @@ export function render(root, state, actions, route) {
       segmented(roles, draft.role, (v) => { draft.role = v; paint(); }, 'Peran'),
       aircraftField(),
       isSim
-        ? h('div', { class: 'grid2' },
-          field('Device simulator', textInput('device', { list: 'dl-device', placeholder: 'Misal RB ARCHER', autocapitalize: 'characters' })),
-          field('Type of instruction', textInput('instructionType', { list: 'dl-instr', placeholder: 'FI DUAL', autocapitalize: 'characters' })))
+        ? h('div', { class: 'stack' },
+          listField('device', 'Device simulator', 'Tambah device', 'Misal RB ARCHER'),
+          listField('instructionType', 'Type of instruction', 'Tambah type of instruction', 'Misal FI DUAL'))
         : field('Registrasi pesawat', regInput()),
       field('Siswa / 2nd pilot', textInput('student', { list: 'dl-student', placeholder: 'TAR. NAMA', autocapitalize: 'characters' })));
 
@@ -345,7 +402,7 @@ export function render(root, state, actions, route) {
       isEdit ? h('button', { type: 'button', class: 'btn danger block', onclick: remove }, 'Hapus penerbangan') : null);
 
     return [header, errorBox || '', stageCard(), basics, timeCard, countCard, condCard, more, buttons,
-      datalist('dl-reg', regs), datalist('dl-device', devices), datalist('dl-student', students), datalist('dl-instr', instrTypes)];
+      datalist('dl-reg', regs), datalist('dl-student', students)];
   }
 
   paint();
