@@ -46,7 +46,7 @@ Edit Google Sheet **Stage Database** (tab Sheet1: Stage, Category, Time (Hrs), S
 - Project: **Logbook Pilot** (`logbook-pilot-516213`), Google Drive API dan Google Sheets API aktif.
 - Google Auth Platform: aplikasi External, scope hanya `drive.file` (non-sensitif).
 - OAuth Client "Logbook Pilot Web": origin `https://stefanusgeraldi69-ui.github.io` dan `http://localhost:8080`. Client ID ada di `app/js/config.js`.
-- Selama status **Testing**, hanya akun di daftar **Test users** (Audience) yang bisa login. Untuk instruktur lain: lengkapi Branding (home page `https://stefanusgeraldi69-ui.github.io/logbook-pilot/`, privacy policy `https://stefanusgeraldi69-ui.github.io/logbook-pilot/privacy.html`, authorized domain `stefanusgeraldi69-ui.github.io`), lalu Audience → **Publish app**. Karena scope-nya non-sensitif, verifikasi Google tidak diperlukan, selama tidak mengunggah logo aplikasi di Branding.
+- Status: **In production** sejak 30 November 2026 (Branding: home page dan privacy policy diisi, tanpa logo). Semua akun Google bisa login; scope `drive.file` non-sensitif sehingga tidak perlu verifikasi. Jangan mengunggah logo di Branding, karena itu mewajibkan verifikasi. Bisa dikembalikan lewat Audience → **Back to testing**.
 
 ### Pengembangan
 Lihat `README.md`.
