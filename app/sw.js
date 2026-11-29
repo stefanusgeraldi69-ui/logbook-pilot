@@ -37,14 +37,19 @@ self.addEventListener('fetch', (event) => {
   // Only same-origin GETs; the Apps Script sync calls always go to the network.
   if (DEV || req.method !== 'GET' || url.origin !== self.location.origin) return;
 
+  // Only the app shell (scope root or index.html) is served from the cached index; other pages
+  // (privacy.html, login test) are fetched as themselves.
+  const scopePath = new URL(self.registration.scope).pathname;
+  const isShell = req.mode === 'navigate' && (url.pathname === scopePath || url.pathname === `${scopePath}index.html`);
+
   event.respondWith((async () => {
     const cache = await caches.open(CACHE);
-    const key = req.mode === 'navigate' ? 'index.html' : req;
+    const key = isShell ? 'index.html' : req;
     const cached = await cache.match(key, { ignoreSearch: true });
     if (cached) return cached;
-    // Not precached (or a dev build): go to the network and keep a copy.
+    // Not precached: go to the network and keep a copy (except one-off pages).
     const res = await fetch(req).catch(() => null);
-    if (res && res.ok) cache.put(req.mode === 'navigate' ? 'index.html' : req, res.clone());
+    if (res && res.ok && (isShell || req.mode !== 'navigate')) cache.put(key, res.clone());
     return res || new Response('Offline', { status: 503, statusText: 'Offline' });
   })());
 });
