@@ -20,6 +20,19 @@ function uniqueRecent(entries, key) {
   return out.slice(0, 40);
 }
 
+const ICONS = {
+  plane: '<path d="M12 3l2 3v5l7 4v2l-7-2v4l2 2v1l-4-1-4 1v-1l2-2v-4l-7 2v-2l7-4V6z"/>',
+  route: '<circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M8 18h5a3 3 0 0 0 0-6h-2a3 3 0 0 1 0-6h5"/>',
+  landing: '<path d="M3 20h18M5 17l14-4M7 9l3 6"/>',
+  cloud: '<path d="M7 18h10a4 4 0 0 0 0-8 6 6 0 0 0-11.5 2A3 3 0 0 0 7 18z"/>',
+};
+
+function sectionTitle(text, iconName) {
+  const t = document.createElement('template');
+  t.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[iconName]}</svg>`;
+  return h('h2', { class: 'sec-title' }, t.content.firstChild, text);
+}
+
 function datalist(id, values) {
   return h('datalist', { id }, values.map((v) => h('option', { value: v })));
 }
@@ -349,7 +362,7 @@ export function render(root, state, actions, route) {
       : null;
 
     const basics = h('section', { class: 'card stack' },
-      h('h2', {}, 'Penerbangan'),
+      sectionTitle('Penerbangan', 'plane'),
       field('Tanggal', textInput('date', { type: 'date', required: true })),
       segmented([['flight', 'Terbang'], ['sim', 'Simulator']], draft.kind, (v) => {
         draft.kind = v;
@@ -366,7 +379,7 @@ export function render(root, state, actions, route) {
       field('Siswa / 2nd pilot', textInput('student', { list: 'dl-student', placeholder: 'TAR. NAMA', autocapitalize: 'characters' })));
 
     const timeCard = h('section', { class: 'card stack' },
-      h('h2', {}, 'Rute dan waktu'),
+      sectionTitle('Rute dan waktu', 'route'),
       h('div', { class: 'grid2' },
         field('From', textInput('from', { autocapitalize: 'characters' })),
         field('To', textInput('to', { autocapitalize: 'characters' }))),
@@ -376,13 +389,13 @@ export function render(root, state, actions, route) {
       durInput('duration', 'Durasi'));
 
     const countCard = h('section', { class: 'card' },
-      h('h2', {}, 'Takeoff dan landing'),
+      sectionTitle('Takeoff dan landing', 'landing'),
       h('div', { class: 'grid2' }, stepper('toDay', 'TO Day'), stepper('ldgDay', 'LDG Day')),
       h('div', { class: 'grid2', style: 'margin-top:10px' }, stepper('toNight', 'TO Night'), stepper('ldgNight', 'LDG Night')),
       h('div', { style: 'margin-top:10px' }, stepper('instrAppr', 'Instr. approach')));
 
     const condCard = h('section', { class: 'card stack' },
-      h('h2', {}, 'Kondisi'),
+      sectionTitle('Kondisi', 'cloud'),
       durInput('hood', 'Hood (simulated)', { emphasis: flags.instrument, hint: flags.instrument ? 'Stage instrument: isi waktu hood' : null }),
       durInput('actual', 'Actual (IMC)'),
       durInput('xc', 'Cross-country'),
@@ -397,7 +410,7 @@ export function render(root, state, actions, route) {
           field('Miles flown', textInput('milesFlown', { inputmode: 'numeric' })),
           field('Flight no.', textInput('flightNo')))));
 
-    const buttons = h('div', { class: 'stack' },
+    const buttons = h('div', { class: 'save-bar' },
       h('button', { type: 'button', class: 'btn primary block', onclick: save }, isEdit ? 'Simpan perubahan' : 'Simpan penerbangan'),
       isEdit ? h('button', { type: 'button', class: 'btn danger block', onclick: remove }, 'Hapus penerbangan') : null);
 

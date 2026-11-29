@@ -6,6 +6,9 @@ import { COLUMN_KEYS, COLUMN_LABELS } from '../columns.js';
 import { openingFromInputs, openingToInputs } from './opening.js';
 import { downscaleImage } from './image.js';
 
+// Which collapsible settings cards are open (kept while the app runs).
+const openFolds = {};
+
 export function render(root, state, actions) {
   let openingErrors = [];
 
@@ -47,11 +50,11 @@ export function render(root, state, actions) {
       const typed = Object.fromEntries(Object.entries(inputs).map(([k, el]) => [k, el.value]));
       const { values, errors } = openingFromInputs(typed, state.settings.opening.values, mode);
       openingErrors = errors;
-      if (!errors.length) await save({ opening: { ...state.settings.opening, values } }, 'Saldo awal disimpan.');
+      if (!errors.length) await save({ opening: { ...state.settings.opening, values } }, 'Jam terbang awal disimpan.');
       paint();
     };
     return h('section', { class: 'card stack' },
-      h('h2', {}, 'Saldo awal dari buku fisik'),
+      h('h2', {}, 'Jam terbang awal (dari buku logbook)'),
       h('p', { class: 'hint' }, 'Salin angka "Total to Date" dari halaman terakhir buku logbook. Boleh jam:menit (269:30) atau desimal seperti di buku (269.5); tampil sebagai jam:menit.'),
       openingErrors.length ? h('div', { class: 'errors', role: 'alert' }, h('ul', {}, openingErrors.map((e) => h('li', {}, e)))) : null,
       field('Per tanggal', h('input', {
@@ -234,10 +237,46 @@ export function render(root, state, actions) {
       }, 'Muat ulang daftar stage'));
   }
 
+  function simListsCard() {
+    const block = (key, label) => {
+      const values = state.settings[key] || [];
+      return h('div', { class: 'field' }, h('span', {}, label),
+        values.length
+          ? h('table', { class: 'table' }, h('tbody', {}, values.map((v, i) => h('tr', {},
+            h('td', {}, v),
+            h('td', {}, h('button', {
+              type: 'button', class: 'btn danger',
+              onclick: async () => { await save({ [key]: values.filter((_, j) => j !== i) }, `${v} dihapus.`); paint(); },
+            }, 'Hapus'))))))
+          : h('p', { class: 'hint' }, 'Belum ada. Tambahkan dari form penerbangan (pilih Simulator, lalu "+ Tambah…").'));
+    };
+    return h('section', { class: 'card stack' },
+      h('h2', {}, 'Device simulator dan type of instruction'),
+      block('devices', 'Device simulator'),
+      block('instructionTypes', 'Type of instruction'));
+  }
+
+  /** Turn a card (its first h2 is the title) into a collapsible card that keeps its open state across repaints. */
+  function fold(section, key) {
+    const title = section.querySelector('h2');
+    const details = h('details', {
+      class: 'card fold',
+      open: Boolean(openFolds[key]),
+      ontoggle: (ev) => { openFolds[key] = ev.target.open; },
+    }, h('summary', {}, title ? title.textContent : key));
+    title?.remove();
+    const body = h('div', { class: 'fold-body' });
+    body.append(...section.childNodes);
+    details.append(body);
+    return details;
+  }
+
   function build() {
     return [
       h('header', { class: 'topbar' }, h('h1', {}, 'Pengaturan')),
-      profileCard(), driveCard(), openingCard(), aircraftCard(), logoCard(), restoreCard(), stagesCard(),
+      profileCard(), driveCard(),
+      fold(openingCard(), 'opening'), fold(aircraftCard(), 'aircraft'), fold(simListsCard(), 'simlists'), fold(logoCard(), 'logos'),
+      fold(restoreCard(), 'restore'), fold(stagesCard(), 'stages'),
       h('p', { class: 'hint', style: 'text-align:center' }, h('a', { href: 'privacy.html' }, 'Kebijakan privasi')),
     ];
   }

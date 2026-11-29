@@ -18,8 +18,8 @@ Alamat aplikasi: **https://stefanusgeraldi69-ui.github.io/logbook-pilot/**
 
 ### 2. Isi Pengaturan
 1. **Nama instruktur**: seperti yang ditulis di Instructor Log (misal inisial).
-2. **Saldo awal**: salin baris **Total to Date** dari halaman terakhir buku logbook fisik (boleh desimal seperti di buku), dan isi "Per tanggal".
-3. **Tipe pesawat, device simulator, type of instruction**: bisa ditambah dari Pengaturan atau langsung dari form ("+ Tambah…").
+2. **Jam terbang awal**: salin baris **Total to Date** dari halaman terakhir buku logbook fisik (boleh desimal seperti di buku), dan isi "Per tanggal".
+3. **Tipe pesawat, device simulator, type of instruction**: tambahkan langsung dari form penerbangan ("+ Tambah…"); daftarnya bisa dirapikan di Pengaturan.
 
 ### 3. Sambungkan Google Drive
 1. Pengaturan → **Google Drive** → **Sambungkan Google Drive**.

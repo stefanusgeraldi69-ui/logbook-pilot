@@ -77,14 +77,24 @@ export function render(root, state, actions) {
       !valid ? h('p', { class: 'hint' }, 'Tanggal "Dari" harus sebelum "Sampai".') : null);
 
     const title = sel.yearMonth ? monthLabel(sel.yearMonth) : (ui.choice === 'all' ? 'Semua penerbangan' : `${ui.from} sampai ${ui.to}`);
+    const TILES = [['totalDuration', 'Total terbang', 'pic'], ['instructor', 'Instructor', 'instructor'], ['pic', 'PIC', 'pic'],
+      ['synthetic', 'Simulator', 'synthetic'], ['dual', 'Dual', 'dual'], ['night', 'Night', 'night'], ['xc', 'Cross-country', 'xc'], ['hood', 'Hood', 'hood'], ['actual', 'Actual', 'actual']];
     const totals = periodTotal
-      ? h('section', { class: 'card' },
-        h('h2', {}, `${title}: ${count} entri`),
-        h('table', { class: 'table' },
-          h('tbody', {},
-            COLUMN_KEYS.filter((k) => periodTotal[k] || ['totalDuration', 'synthetic', 'pic', 'instructor'].includes(k))
-              .map((k) => h('tr', {}, h('td', {}, COLUMN_LABELS[k]), h('td', {}, fmt(k, periodTotal[k])))),
-            h('tr', {}, h('td', {}, h('b', {}, 'Total to Date (Total Duration)')), h('td', {}, h('b', {}, fmt('totalDuration', toDate.totalDuration)))))))
+      ? h('section', { class: 'card stack' },
+        h('div', { class: 'recap-head' },
+          h('h2', {}, title),
+          h('span', { class: 'hero-chip recap-chip' }, `${count} entri`)),
+        h('div', { class: 'tiles' },
+          TILES.map(([k, label, cat]) => h('div', { class: `tile c-${cat}${k === 'totalDuration' ? ' tile-main' : ''}` },
+            h('small', {}, label), h('b', {}, fmt(k, periodTotal[k]))))),
+        h('div', { class: 'to-date' },
+          h('span', {}, 'Total to Date (total terbang)'),
+          h('b', {}, fmt('totalDuration', toDate.totalDuration))),
+        h('details', { class: 'more-cols' },
+          h('summary', {}, 'Semua kolom'),
+          h('table', { class: 'table' },
+            h('tbody', {},
+              COLUMN_KEYS.map((k) => h('tr', {}, h('td', {}, COLUMN_LABELS[k]), h('td', {}, fmt(k, periodTotal[k]))))))))
       : null;
 
     const runSafe = (fn) => async () => {

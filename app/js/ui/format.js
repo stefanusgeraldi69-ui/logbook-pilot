@@ -37,3 +37,18 @@ export function yearMonthOf(date = new Date()) {
 export function isoDateOf(date = new Date()) {
   return `${yearMonthOf(date)}-${pad2(date.getDate())}`;
 }
+
+/** Minutes flown (aircraft) and in the simulator for each day of a month: [{day, flight, sim}]. */
+export function dailyMinutes(entries, yearMonth) {
+  const [y, m] = yearMonth.split('-').map(Number);
+  const days = new Date(y, m, 0).getDate();
+  const out = Array.from({ length: days }, (_, i) => ({ day: i + 1, flight: 0, sim: 0 }));
+  for (const e of entries || []) {
+    if (!String(e.date).startsWith(`${yearMonth}-`)) continue;
+    const d = Number(String(e.date).slice(8, 10));
+    if (!out[d - 1]) continue;
+    const min = Number(e.durationMin) || 0;
+    if (e.kind === 'sim') out[d - 1].sim += min; else out[d - 1].flight += min;
+  }
+  return out;
+}
