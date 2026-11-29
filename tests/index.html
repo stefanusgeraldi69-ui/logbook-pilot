@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Logbook tests</title>
+  <style>
+    body { font: 13px/1.5 system-ui, sans-serif; margin: 16px; }
+    .pass { color: #1a7f37; }
+    .fail { color: #cf222e; font-weight: 600; }
+  </style>
+  <script src="../app/vendor/jspdf.umd.min.js"></script>
+</head>
+<body>
+  <pre id="summary">RUNNING</pre>
+  <ul id="results"></ul>
+  <script type="module">
+    import { run, reportLoadError } from './harness.js';
+    const files = [
+      './smoke.test.js',
+      './time.test.js',
+      './stages.test.js',
+      './entry.test.js',
+      './totals.test.js',
+      './reports.test.js',
+      './pdf.test.js',
+      './db.test.js',
+      './sync.test.js',
+      './ui-format.test.js',
+      './period.test.js',
+      './settings-ui.test.js',
+      './review-fixes.test.js',
+    ];
+    try {
+      for (const f of files) await import(f);
+      await run();
+    } catch (err) {
+      reportLoadError(err);
+    }
+  </script>
+</body>
+</html>

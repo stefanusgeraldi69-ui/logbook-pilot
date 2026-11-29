@@ -1,0 +1,50 @@
+// Offline support: precache the app shell, serve from cache, refresh the cache in the background.
+// The deploy workflow replaces CACHE_VERSION with the commit SHA, so each release is cached as one set.
+const CACHE_VERSION = 'dev';
+const CACHE = `logbook-${CACHE_VERSION}`;
+const FILES = [
+  './', 'index.html', 'manifest.webmanifest', 'css/app.css',
+  'vendor/jspdf.umd.min.js', 'fonts/b612-400.woff2', 'fonts/b612-700.woff2', 'data/stages-snapshot.json',
+  'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
+  'js/app.js', 'js/backup.js', 'js/columns.js', 'js/db.js', 'js/entry.js', 'js/pdf-office.js', 'js/pdf-personal.js',
+  'js/pdf-util.js', 'js/report-office.js', 'js/report-personal.js', 'js/settings.js', 'js/share.js', 'js/stages.js',
+  'js/sync.js', 'js/time.js', 'js/totals.js',
+  'js/ui/dom.js', 'js/ui/duration-field.js', 'js/ui/entry-form.js', 'js/ui/format.js', 'js/ui/home.js', 'js/ui/image.js',
+  'js/ui/opening.js', 'js/ui/period.js', 'js/ui/recap.js', 'js/ui/settings-view.js',
+];
+
+// During local development (CACHE_VERSION 'dev') skip caching so edits show up immediately.
+const DEV = CACHE_VERSION === 'dev';
+
+self.addEventListener('install', (event) => {
+  if (DEV) { self.skipWaiting(); return; }
+  event.waitUntil(caches.open(CACHE)
+    .then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' }))))
+    .then(() => self.skipWaiting()));
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('logbook-') && k !== CACHE).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim()),
+  );
+});
+
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  const url = new URL(req.url);
+  // Only same-origin GETs; the Apps Script sync calls always go to the network.
+  if (DEV || req.method !== 'GET' || url.origin !== self.location.origin) return;
+
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE);
+    const key = req.mode === 'navigate' ? 'index.html' : req;
+    const cached = await cache.match(key, { ignoreSearch: true });
+    if (cached) return cached;
+    // Not precached (or a dev build): go to the network and keep a copy.
+    const res = await fetch(req).catch(() => null);
+    if (res && res.ok) cache.put(req.mode === 'navigate' ? 'index.html' : req, res.clone());
+    return res || new Response('Offline', { status: 503, statusText: 'Offline' });
+  })());
+});
