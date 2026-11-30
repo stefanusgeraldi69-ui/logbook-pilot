@@ -578,3 +578,17 @@ details.card.fold > summary::after { content: '+'; font-size: 20px; line-height:
 details.card.fold[open] > summary::after { content: '−'; }
 details.card.fold[open] > summary { margin-bottom: 12px; }
 details.card.fold .fold-body > * + * { margin-top: 12px; }
+
+/* Swipe a row left: Edit and Delete sit behind it. */
+.swipe { position: relative; overflow: hidden; border-top: 1px solid var(--line); }
+.swipe:first-child { border-top: 0; }
+.swipe > .row { border-top: 0; background: var(--surface); transition: transform 0.2s ease; touch-action: pan-y; position: relative; z-index: 1; }
+.swipe-actions { position: absolute; inset: 0 0 0 auto; width: 152px; display: flex; }
+.swipe-actions a, .swipe-actions button {
+  flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  border: 0; font: inherit; font-size: 12px; font-weight: 600; color: #fff; text-decoration: none; cursor: pointer;
+}
+.swipe-actions svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.sw-edit { background: #1F5FA8; }
+.sw-del { background: #B42318; }
+.field input.clock { font-family: var(--font-num); letter-spacing: 0.04em; }

@@ -15,7 +15,7 @@ export function openingFromInputs(texts, previous = {}, mode = 'hhmm') {
     const raw = String(texts?.[k] ?? '').trim();
     if (!raw) continue;
     const v = COUNTS.has(k) ? (/^\d+$/.test(raw) ? Number(raw) : null) : resolveDuration(raw, previous?.[k], mode);
-    if (v == null) errors.push(`${COLUMN_LABELS[k]} tidak valid: "${raw}"`);
+    if (v == null) errors.push(`${COLUMN_LABELS[k]} is not valid: "${raw}"`);
     else if (v > 0) values[k] = v;
   }
   return { values, errors };

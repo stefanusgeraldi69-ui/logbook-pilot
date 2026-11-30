@@ -17,10 +17,10 @@ export function createDriveClient({ auth, fetchImpl = (...a) => fetch(...a) }) {
     try {
       res = await fetchImpl(url, { ...init, headers: { ...(init.headers || {}), Authorization: `Bearer ${token}` } });
     } catch {
-      throw new Error('Tidak bisa terhubung ke Google Drive. Periksa koneksi internet.');
+      throw new Error('Could not reach Google Drive. Check your internet connection.');
     }
     if (res.status === 401) {
-      if (retried) throw new Error('Sesi Google berakhir, coba Synchronize lagi.');
+      if (retried) throw new Error('Your Google session ended, try Sync again.');
       auth.clear();
       return call(url, init, true);
     }
@@ -32,7 +32,7 @@ export function createDriveClient({ auth, fetchImpl = (...a) => fetch(...a) }) {
     if (!res.ok) {
       let msg = `HTTP ${res.status}`;
       try { msg = (await res.json()).error?.message || msg; } catch { /* keep status */ }
-      const err = new Error(`Google Drive menolak permintaan: ${msg}`);
+      const err = new Error(`Google Drive refused the request: ${msg}`);
       err.status = res.status;
       throw err;
     }
@@ -45,7 +45,7 @@ export function createDriveClient({ auth, fetchImpl = (...a) => fetch(...a) }) {
     if (!id) return false;
     const res = await call(`${DRIVE}/files/${encodeURIComponent(id)}?fields=id,trashed`);
     if (res.status === 404) return false;
-    if (!res.ok) throw new Error(`Google Drive menolak permintaan: HTTP ${res.status}`);
+    if (!res.ok) throw new Error(`Google Drive refused the request: HTTP ${res.status}`);
     return !(await res.json()).trashed;
   }
 
@@ -139,7 +139,7 @@ export function createDriveClient({ auth, fetchImpl = (...a) => fetch(...a) }) {
     async readBackup(ids) {
       const res = await call(`${DRIVE}/files/${encodeURIComponent(ids.backupFileId)}?alt=media`);
       if (res.status === 404) return null;
-      if (!res.ok) throw new Error(`Google Drive menolak permintaan: HTTP ${res.status}`);
+      if (!res.ok) throw new Error(`Google Drive refused the request: HTTP ${res.status}`);
       const text = await res.text();
       return text.trim() ? text : null;
     },

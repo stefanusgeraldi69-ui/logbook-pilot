@@ -45,7 +45,7 @@ test('token dipakai ulang sampai hampir kedaluwarsa; login_hint diteruskan', asy
 test('skrip Google belum siap saat diketuk: gagal cepat, memuat di belakang, ketukan berikutnya jalan', async () => {
   const gis = fakeGis(() => ({ access_token: 't', expires_in: 3600 }));
   const auth = createGoogleAuth({ clientId: 'c', scope: 's', loadGis: gis.load });
-  await rejects(() => auth.getToken({ interactive: true }), 'ketuk sekali lagi');
+  await rejects(() => auth.getToken({ interactive: true }), 'tap once more');
   await new Promise((r) => setTimeout(r, 0));
   eq(await auth.getToken({ interactive: true }), 't');
   eq(gis.loads, 1);
@@ -60,24 +60,24 @@ test('preload hanya memuat sekali', async () => {
 
 test('login dibatalkan dan skrip gagal dimuat', async () => {
   const cancelled = fakeGis(() => ({ error: 'access_denied' }));
-  await rejects(async () => (await ready({ loadGis: cancelled.load })).getToken({ interactive: true }), 'Login Google dibatalkan atau gagal');
+  await rejects(async () => (await ready({ loadGis: cancelled.load })).getToken({ interactive: true }), 'Google sign-in was cancelled or failed');
   const popupClosed = fakeGis(() => ({ error_callback: { type: 'popup_closed' } }));
-  await rejects(async () => (await ready({ loadGis: popupClosed.load })).getToken({ interactive: true }), 'Login Google dibatalkan atau gagal');
+  await rejects(async () => (await ready({ loadGis: popupClosed.load })).getToken({ interactive: true }), 'Google sign-in was cancelled or failed');
   const broken = createGoogleAuth({ clientId: 'c', scope: 's', loadGis: async () => { throw new Error('x'); } });
   await broken.preload();
-  await rejects(() => broken.getToken({ interactive: true }), 'Tidak bisa memuat login Google');
+  await rejects(() => broken.getToken({ interactive: true }), 'Could not load Google sign-in');
 });
 
 test('login yang tidak pernah menjawab berhenti setelah batas waktu, ketukan berikutnya membuka login baru', async () => {
   const gis = fakeGis((n) => (n === 1 ? null : { access_token: 'ok', expires_in: 3600 }));
   const auth = await ready({ loadGis: gis.load, timeoutMs: 30 });
-  await rejects(() => auth.getToken({ interactive: true }), 'Login Google dibatalkan atau gagal');
+  await rejects(() => auth.getToken({ interactive: true }), 'Google sign-in was cancelled or failed');
   eq(await auth.getToken({ interactive: true }), 'ok');
 });
 
 test('tanpa interaksi dan tanpa token → minta login', async () => {
   const gis = fakeGis(() => ({ access_token: 't', expires_in: 3600 }));
-  await rejects(async () => (await ready({ loadGis: gis.load })).getToken({ interactive: false }), 'Perlu login Google');
+  await rejects(async () => (await ready({ loadGis: gis.load })).getToken({ interactive: false }), 'Google sign-in needed');
   eq(gis.calls.length, 0);
 });
 
@@ -87,5 +87,5 @@ test('revoke mencabut token dan mengosongkan', async () => {
   await auth.getToken({ interactive: true });
   await auth.revoke();
   eq(gis.calls[1], { revoked: 'tok1' });
-  await rejects(() => auth.getToken({ interactive: false }), 'Perlu login Google');
+  await rejects(() => auth.getToken({ interactive: false }), 'Google sign-in needed');
 });

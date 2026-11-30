@@ -86,7 +86,7 @@ const actions = {
   async sync() {
     const s = state.settings;
     if (!s.drive) {
-      toast('Sambungkan Google Drive di Pengaturan dulu.', { error: true });
+      toast('Connect Google Drive in Settings first.', { error: true });
       actions.navigate('#/settings');
       return;
     }
@@ -96,11 +96,11 @@ const actions = {
       return;
     }
     if (syncing) {
-      toast('Synchronize masih berjalan…');
+      toast('Sync is still running…');
       return;
     }
     syncing = true;
-    toast('Synchronize berjalan…', { ms: 30000 });
+    toast('Syncing…', { ms: 30000 });
     try {
       let result;
       try {
@@ -108,24 +108,24 @@ const actions = {
       } catch (err) {
         if (err.code !== 'REMOTE_HAS_MORE') throw err;
         const n = err.missing.length;
-        if (window.confirm(`Di Google Drive ada ${n} penerbangan yang tidak ada di HP ini.\n\nOK: ambil ${n} penerbangan itu ke HP dulu, lalu Synchronize (disarankan).\nBatal: pilihan lain.`)) {
+        if (window.confirm(`Google Drive has ${n} flight(s) that are not on this phone.\n\nOK: copy those ${n} flight(s) to this phone first, then sync (recommended).\nCancel: other options.`)) {
           for (const e of err.missing) await dbCall((db) => putEntry(db, e));
           await refresh();
           result = await syncToDrive({ entries: state.entries, settings: s, drive });
-        } else if (window.confirm(`Hapus ${n} penerbangan itu dari backup Drive dan ganti dengan isi HP ini?\n\nPilih ini hanya kalau penerbangan itu memang sengaja dihapus dari HP.`)) {
+        } else if (window.confirm(`Remove those ${n} flight(s) from the Drive backup and replace it with what is on this phone?\n\nOnly choose this if you deleted those flights from the phone on purpose.`)) {
           result = await syncToDrive({ entries: state.entries, settings: s, drive, allowMissing: true });
         } else {
-          toast('Synchronize dibatalkan. Backup di Drive tidak diubah.');
+          toast('Sync cancelled. The Drive backup was not changed.');
           return;
         }
       }
       // Re-read settings: they may have been edited (or Drive disconnected) while the upload ran.
       const latest = await dbCall((db) => loadSettings(db));
       if (latest.drive) await saveDrive({ drive: { ...latest.drive, ...result.ids }, lastSyncAt: result.savedAt });
-      toast('Synchronize selesai. Google Sheet dan backup di Drive sudah diperbarui.');
+      toast('Sync done. The Google Sheet and the Drive backup are up to date.');
       await render();
     } catch (err) {
-      toast(`Synchronize gagal: ${err.message}`, { error: true, ms: 8000 });
+      toast(`Sync failed: ${err.message}`, { error: true, ms: 8000 });
     } finally {
       syncing = false;
     }
@@ -149,7 +149,7 @@ const actions = {
 
   /** Latest backup text in Drive (from a tap), or null. */
   async fetchDriveBackup() {
-    if (!state.settings.drive) throw new Error('Sambungkan Google Drive dulu.');
+    if (!state.settings.drive) throw new Error('Connect Google Drive first.');
     const ids = await drive.ensureFiles(state.settings.drive);
     return drive.readBackup(ids);
   },
@@ -173,7 +173,7 @@ async function render() {
     await view.render(root, state, actions, route);
   } catch (err) {
     console.error(err);
-    toast(`Terjadi kesalahan: ${err.message}`, { error: true });
+    toast(`Something went wrong: ${err.message}`, { error: true });
   }
   window.scrollTo(0, 0);
 }
@@ -184,7 +184,7 @@ export function registerView(name, mod) {
 
 function setupOffline() {
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('sw.js').catch((err) => console.warn('Service worker gagal didaftarkan', err));
+    navigator.serviceWorker.register('sw.js').catch((err) => console.warn('Service worker registration failed', err));
   }
   // Ask the browser not to evict our data (IndexedDB) under storage pressure.
   navigator.storage?.persist?.().catch(() => {});
@@ -207,7 +207,7 @@ async function start() {
 
 start().catch((err) => {
   console.error(err);
-  document.getElementById('view').textContent = `Aplikasi gagal dibuka: ${err.message}`;
+  document.getElementById('view').textContent = `The app could not start: ${err.message}`;
 });
 
 export { state, actions };

@@ -27,14 +27,14 @@ test('saldo awal: nilai lama dipertahankan bila teksnya tidak diubah', () => {
 });
 
 test('sync ditolak kalau HP belum punya entri', () => {
-  ok(syncBlockReason(0).includes('Pulihkan'));
+  ok(syncBlockReason(0).includes('Restore from backup'));
   eq(syncBlockReason(3), null);
 });
 
 test('backup dengan entri rusak ditolak', () => {
   const bad = serializeBackup([{ date: '2024-01-01' }], DEFAULT_SETTINGS);
-  throws(() => parseBackup(bad), 'Backup tidak valid');
-  throws(() => parseBackup(serializeBackup([mk({ durationMin: 'x' })], DEFAULT_SETTINGS)), 'Backup tidak valid');
+  throws(() => parseBackup(bad), 'Invalid backup');
+  throws(() => parseBackup(serializeBackup([mk({ durationMin: 'x' })], DEFAULT_SETTINGS)), 'Invalid backup');
   eq(parseBackup(serializeBackup([mk({ id: 'ok1' })], DEFAULT_SETTINGS)).entries[0].id, 'ok1');
 });
 

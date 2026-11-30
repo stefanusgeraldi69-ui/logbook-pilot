@@ -1,14 +1,16 @@
 import { h, icon } from './dom.js';
-import { newEntry, applyStage, validateEntry, normalizeReg } from '../entry.js';
+import { newEntry, applyStage, validateEntry, normalizeReg, personLabel, isSolo, soloText } from '../entry.js';
 import { findStage, stageFlags } from '../stages.js';
-import { durationFromTimes, formatHM } from '../time.js';
+import { durationFromTimes, formatHM, normalizeClock } from '../time.js';
 import { putEntry, deleteEntry } from '../db.js';
 import { saveSettings } from '../settings.js';
 import { splitHM, joinHM } from './duration-field.js';
 
 const ROLES = [['instructor', 'Instructor'], ['student', 'Student'], ['pic', 'PIC'], ['copilot', 'Co-Pilot']];
 const ADD_TYPE = '__add__';
-const DURATIONS = [['duration', 'durationMin', 'Durasi'], ['hood', 'hoodMin', 'Hood'], ['actual', 'actualMin', 'Actual'], ['xc', 'xcMin', 'Cross-country'], ['night', 'nightMin', 'Night']];
+const DURATIONS = [['duration', 'durationMin', 'Duration'], ['hood', 'hoodMin', 'Hood'], ['actual', 'actualMin', 'Actual'], ['xc', 'xcMin', 'Cross-country'], ['night', 'nightMin', 'Night']];
+// Type of instruction for a simulator session, by role.
+const SIM_INSTRUCTION = { instructor: 'FI DUAL', student: 'DUAL SIMULATOR' };
 
 function uniqueRecent(entries, key) {
   const seen = new Set();
@@ -51,7 +53,7 @@ function initialDraft(state, route) {
 export function render(root, state, actions, route) {
   const draft = initialDraft(state, route);
   if (!draft) {
-    actions.toast('Penerbangan tidak ditemukan.', { error: true });
+    actions.toast('Flight not found.', { error: true });
     actions.navigate('#/');
     return;
   }
@@ -66,7 +68,7 @@ export function render(root, state, actions, route) {
   const merged = (saved, used) => [...new Set([...(saved || []), ...used].map((v) => String(v).trim().toUpperCase()).filter(Boolean))];
   const lists = {
     device: merged(state.settings.devices, uniqueRecent(state.entries, 'device')),
-    instructionType: merged(state.settings.instructionTypes, uniqueRecent(state.entries, 'instructionType')),
+    instructionType: merged([...Object.values(SIM_INSTRUCTION), ...(state.settings.instructionTypes || [])], uniqueRecent(state.entries, 'instructionType')),
   };
   const adding = { device: false, instructionType: false };
   const newValue = { device: '', instructionType: '' };
@@ -95,8 +97,16 @@ export function render(root, state, actions, route) {
     showMin('duration', min);
   }
 
+  /** Simulator sessions: FI DUAL as instructor, DUAL SIMULATOR as student, unless something else was chosen. */
+  function matchInstruction() {
+    if (draft.kind !== 'sim') return;
+    const cur = String(draft.instructionType || '').trim().toUpperCase();
+    if (!cur || Object.values(SIM_INSTRUCTION).includes(cur)) draft.instructionType = SIM_INSTRUCTION[draft.role] || cur;
+  }
+
   function chooseStage(stage) {
     Object.assign(draft, applyStage(draft, stage));
+    matchInstruction();
     showMin('duration', draft.durationMin);
     showMin('xc', draft.xcMin);
     showMin('night', draft.nightMin);
@@ -120,7 +130,7 @@ export function render(root, state, actions, route) {
       .slice(0, 20)
       .map((s) => h('button', { type: 'button', onclick: () => chooseStage(s) },
         h('b', {}, s.code),
-        h('span', {}, s.name, h('br'), h('small', {}, `${s.kind === 'sim' ? 'Simulator' : 'Terbang'} · ${formatHM(s.durationMin)} · ${s.typeTraining}`))));
+        h('span', {}, s.name, h('br'), h('small', {}, `${s.kind === 'sim' ? 'Simulator' : 'Flight'} · ${formatHM(s.durationMin)} · ${s.typeTraining}`))));
   }
 
   function stageCard() {
@@ -131,29 +141,29 @@ export function render(root, state, actions, route) {
           h('div', {},
             h('span', { class: 'eyebrow' }, 'Stage'),
             h('b', {}, draft.stage),
-            h('div', { class: 'hint' }, stage ? `${stage.name} · ${stage.typeTraining}` : 'Stage tidak ada di daftar')),
+            h('div', { class: 'hint' }, stage ? `${stage.name} · ${stage.typeTraining}` : 'Stage not in the list')),
           h('div', { class: 'chosen-actions' },
-            h('button', { type: 'button', class: 'btn', onclick: () => { stageEditing = true; query = ''; paint(); } }, 'Ganti'),
-            h('button', { type: 'button', class: 'btn ghost', 'aria-label': 'Hapus stage', onclick: clearStage }, '✕'))));
+            h('button', { type: 'button', class: 'btn', onclick: () => { stageEditing = true; query = ''; paint(); } }, 'Change'),
+            h('button', { type: 'button', class: 'btn ghost', 'aria-label': 'Remove stage', onclick: clearStage }, '✕'))));
     }
     const list = h('div', { class: 'picker-results', hidden: true });
     const refresh = () => {
       const items = stageResults();
-      list.replaceChildren(...(items.length ? items : (query.trim() ? [h('p', { class: 'hint picker-empty' }, 'Stage tidak ditemukan')] : [])));
+      list.replaceChildren(...(items.length ? items : (query.trim() ? [h('p', { class: 'hint picker-empty' }, 'No stage found')] : [])));
       list.hidden = !query.trim();
     };
     const input = h('input', {
-      class: 'input', type: 'search', placeholder: 'Ketik kode stage, misal AS1 atau CC27', value: query,
-      autocapitalize: 'characters', autocomplete: 'off', 'aria-label': 'Cari stage',
+      class: 'input', type: 'search', placeholder: 'Type a stage code, e.g. AS1 or CC27', value: query,
+      autocapitalize: 'characters', autocomplete: 'off', 'aria-label': 'Search stage',
       oninput: (ev) => { query = ev.target.value; refresh(); },
     });
     refresh();
     return h('section', { class: 'card' },
       h('label', { class: 'field' },
-        h('span', {}, 'Stage (opsional)'),
+        h('span', {}, 'Stage (optional)'),
         input),
       list,
-      h('p', { class: 'hint' }, 'Kalau diisi, durasi dan kolom terkait terisi otomatis.'));
+      h('p', { class: 'hint' }, 'Picking a stage fills in the duration and related columns.'));
   }
 
   function segmented(options, value, onPick, label) {
@@ -178,8 +188,8 @@ export function render(root, state, actions, route) {
     });
     return h('div', { class: 'field' }, h('span', {}, label),
       h('div', { class: 'hm' },
-        box(0, '0', 'jam'), h('small', {}, 'jam'),
-        box(1, '00', 'menit'), h('small', {}, 'mnt')),
+        box(0, '0', 'hours'), h('small', {}, 'hr'),
+        box(1, '00', 'minutes'), h('small', {}, 'min')),
       hint ? h('p', { class: 'hint' }, hint) : null);
   }
 
@@ -188,24 +198,24 @@ export function render(root, state, actions, route) {
     const set = (v) => { draft[key] = v; out.textContent = v == null ? '–' : String(v); };
     return h('div', { class: 'field' }, h('span', {}, label),
       h('div', { class: 'stepper' },
-        h('button', { type: 'button', 'aria-label': `Kurangi ${label}`, onclick: () => set(draft[key] == null || draft[key] <= 0 ? null : draft[key] - 1) }, '−'),
+        h('button', { type: 'button', 'aria-label': `Decrease ${label}`, onclick: () => set(draft[key] == null || draft[key] <= 0 ? null : draft[key] - 1) }, '−'),
         out,
-        h('button', { type: 'button', 'aria-label': `Tambah ${label}`, onclick: () => set((draft[key] ?? 0) + 1) }, '+')));
+        h('button', { type: 'button', 'aria-label': `Increase ${label}`, onclick: () => set((draft[key] ?? 0) + 1) }, '+')));
   }
 
   async function saveNewType() {
     const type = newType.type.trim().toUpperCase();
-    if (!type) { actions.toast('Isi tipe pesawat dulu.', { error: true }); return; }
+    if (!type) { actions.toast('Enter the aircraft type first.', { error: true }); return; }
     const list = state.settings.aircraftTypes;
     if (!list.some((t) => t.type === type)) {
       state.settings = { ...state.settings, aircraftTypes: [...list, { type, engine: newType.engine }] };
       try {
         await actions.dbCall((db) => saveSettings(db, state.settings));
       } catch (err) {
-        actions.toast(`Gagal menyimpan tipe pesawat: ${err.message}`, { error: true });
+        actions.toast(`Could not save the aircraft type: ${err.message}`, { error: true });
         return;
       }
-      actions.toast(`${type} ditambahkan.`);
+      actions.toast(`${type} added.`);
     }
     draft.aircraftType = type;
     draft.engine = state.settings.aircraftTypes.find((t) => t.type === type)?.engine || newType.engine;
@@ -226,28 +236,28 @@ export function render(root, state, actions, route) {
         paint();
       },
     },
-    h('option', { value: '', selected: !draft.aircraftType }, 'Pilih tipe pesawat'),
+    h('option', { value: '', selected: !draft.aircraftType }, 'Choose aircraft type'),
     types.map((t) => h('option', { value: t.type, selected: !addingType && t.type === draft.aircraftType }, `${t.type} (${t.engine})`)),
-    h('option', { value: ADD_TYPE, selected: addingType }, '+ Tambah tipe pesawat…'));
+    h('option', { value: ADD_TYPE, selected: addingType }, '+ Add aircraft type…'));
     const adder = addingType
       ? h('div', { class: 'inline-add' },
         h('input', {
-          value: newType.type, placeholder: 'Misal PA34-220T', autocapitalize: 'characters', 'aria-label': 'Tipe pesawat baru',
+          value: newType.type, placeholder: 'e.g. PA34-220T', autocapitalize: 'characters', 'aria-label': 'New aircraft type',
           oninput: (ev) => { newType.type = ev.target.value; },
         }),
-        segmented([['SE', 'SE'], ['ME', 'ME']], newType.engine, (v) => { newType.engine = v; paint(); }, 'Mesin'),
+        segmented([['SE', 'SE'], ['ME', 'ME']], newType.engine, (v) => { newType.engine = v; paint(); }, 'Engine'),
         h('div', { class: 'grid2' },
-          h('button', { type: 'button', class: 'btn', onclick: () => { addingType = false; paint(); } }, 'Batal'),
-          h('button', { type: 'button', class: 'btn primary', onclick: saveNewType }, 'Simpan tipe')))
+          h('button', { type: 'button', class: 'btn', onclick: () => { addingType = false; paint(); } }, 'Cancel'),
+          h('button', { type: 'button', class: 'btn primary', onclick: saveNewType }, 'Save type')))
       : null;
-    return h('div', { class: 'field' }, h('span', {}, 'Tipe pesawat'), select, adder);
+    return h('div', { class: 'field' }, h('span', {}, 'Aircraft type'), select, adder);
   }
 
   const SETTINGS_KEY = { device: 'devices', instructionType: 'instructionTypes' };
 
   async function saveNewValue(key) {
     const value = newValue[key].trim().toUpperCase();
-    if (!value) { actions.toast('Isi dulu yang mau ditambahkan.', { error: true }); return; }
+    if (!value) { actions.toast('Type what you want to add first.', { error: true }); return; }
     const sk = SETTINGS_KEY[key];
     const saved = state.settings[sk] || [];
     if (!saved.includes(value)) {
@@ -255,7 +265,7 @@ export function render(root, state, actions, route) {
       try {
         await actions.dbCall((db) => saveSettings(db, state.settings));
       } catch (err) {
-        actions.toast(`Gagal menyimpan: ${err.message}`, { error: true });
+        actions.toast(`Could not save: ${err.message}`, { error: true });
         return;
       }
     }
@@ -266,7 +276,7 @@ export function render(root, state, actions, route) {
     paint();
   }
 
-  /** Dropdown of saved values with a "+ Tambah" option that opens an inline add box. */
+  /** Dropdown of saved values with a "+ Add" option that opens an inline add box. */
   function listField(key, label, addLabel, placeholder) {
     const values = [...lists[key]];
     const cur = String(draft[key] || '').trim().toUpperCase();
@@ -278,7 +288,7 @@ export function render(root, state, actions, route) {
         draft[key] = ev.target.value;
       },
     },
-    h('option', { value: '', selected: !cur && !adding[key] }, values.length ? `Pilih ${label.toLowerCase()}` : 'Belum ada, tambahkan dulu'),
+    h('option', { value: '', selected: !cur && !adding[key] }, values.length ? `Choose ${label.toLowerCase()}` : 'None yet, add one first'),
     values.map((v) => h('option', { value: v, selected: !adding[key] && v === cur }, v)),
     h('option', { value: ADD_TYPE, selected: adding[key] }, `+ ${addLabel}…`));
     const adder = adding[key]
@@ -288,36 +298,62 @@ export function render(root, state, actions, route) {
           oninput: (ev) => { newValue[key] = ev.target.value; },
         }),
         h('div', { class: 'grid2' },
-          h('button', { type: 'button', class: 'btn', onclick: () => { adding[key] = false; paint(); } }, 'Batal'),
-          h('button', { type: 'button', class: 'btn primary', onclick: () => saveNewValue(key) }, 'Simpan')))
+          h('button', { type: 'button', class: 'btn', onclick: () => { adding[key] = false; paint(); } }, 'Cancel'),
+          h('button', { type: 'button', class: 'btn primary', onclick: () => saveNewValue(key) }, 'Save')))
       : null;
     return h('div', { class: 'field' }, h('span', {}, label), select, adder);
   }
 
   function regInput() {
     return textInput('reg', {
-      list: 'dl-reg', placeholder: 'ARB atau PK-ARB', autocapitalize: 'characters', autocomplete: 'off',
+      list: 'dl-reg', placeholder: 'ARB or PK-ARB', autocapitalize: 'characters', autocomplete: 'off',
       onblur: (ev) => { draft.reg = normalizeReg(ev.target.value); ev.target.value = draft.reg; },
     });
   }
 
-  function onTimes(key) {
-    return (ev) => {
-      draft[key] = ev.target.value;
-      const d = durationFromTimes(draft.depTime, draft.arrTime);
-      if (d != null) { setDuration(d); paint(); }
-    };
+  /** 24-hour UTC time typed as text ("0830" or "08:30"); the iPhone time picker would show local AM/PM. */
+  function clockInput(key) {
+    return h('input', {
+      value: draft[key] ?? '', inputmode: 'numeric', placeholder: 'HH:MM', maxlength: 5, autocomplete: 'off', class: 'clock',
+      oninput: (ev) => { draft[key] = ev.target.value.replace(/[^\d:.]/g, ''); ev.target.value = draft[key]; },
+      onblur: (ev) => {
+        const v = normalizeClock(ev.target.value);
+        if (v == null) return; // left as typed; Save reports it
+        draft[key] = v;
+        ev.target.value = v;
+        const d = durationFromTimes(draft.depTime, draft.arrTime);
+        if (d != null) { setDuration(d); paint(); }
+      },
+    });
+  }
+
+  function soloHint() {
+    return isSolo(draft) ? `Solo flight: logbook remarks show “${soloText(draft, state.stages)}”.` : '';
+  }
+
+  function personField() {
+    const hint = h('p', { class: 'hint' }, soloHint());
+    hint.hidden = !hint.textContent;
+    const input = textInput('student', {
+      list: 'dl-student', placeholder: draft.role === 'instructor' ? 'TAR. NAME' : 'NAME', autocapitalize: 'characters',
+      oninput: (ev) => { draft.student = ev.target.value; hint.textContent = soloHint(); hint.hidden = !hint.textContent; },
+    });
+    return h('div', {}, field(personLabel(draft.role), input), hint);
   }
 
   async function save() {
     errors = [];
     for (const [key, field, label] of DURATIONS) {
       const v = current(key);
-      if (v == null) errors.push(`${label} tidak valid (menit 0–59)`); else draft[field] = v;
+      if (v == null) errors.push(`${label} is not valid (minutes 0–59)`); else draft[field] = v;
     }
     if (draft.kind === 'sim') draft.reg = '';
     for (const k of ['reg', 'device', 'instructionType', 'from', 'to', 'student', 'aircraftType']) {
       draft[k] = String(draft[k] || '').trim();
+    }
+    for (const k of ['depTime', 'arrTime']) {
+      const v = normalizeClock(draft[k]);
+      if (v != null) draft[k] = v;
     }
     draft.reg = normalizeReg(draft.reg);
     for (const k of ['from', 'to']) draft[k] = draft[k].toUpperCase();
@@ -328,23 +364,23 @@ export function render(root, state, actions, route) {
       await actions.dbCall((db) => putEntry(db, draft));
       await actions.refresh();
     } catch (err) {
-      actions.toast(`Gagal menyimpan: ${err.message}. Data di form masih ada, coba simpan lagi.`, { error: true, ms: 6000 });
+      actions.toast(`Could not save: ${err.message}. The form still has your data, try saving again.`, { error: true, ms: 6000 });
       return;
     }
-    actions.toast(isEdit ? 'Perubahan disimpan.' : 'Penerbangan disimpan.');
+    actions.toast(isEdit ? 'Changes saved.' : 'Flight saved.');
     actions.navigate('#/');
   }
 
   async function remove() {
-    if (!window.confirm('Hapus penerbangan ini?')) return;
+    if (!window.confirm('Delete this flight?')) return;
     try {
       await actions.dbCall((db) => deleteEntry(db, draft.id));
       await actions.refresh();
     } catch (err) {
-      actions.toast(`Gagal menghapus: ${err.message}`, { error: true, ms: 6000 });
+      actions.toast(`Could not delete: ${err.message}`, { error: true, ms: 6000 });
       return;
     }
-    actions.toast('Penerbangan dihapus.');
+    actions.toast('Flight deleted.');
     actions.navigate('#/');
   }
 
@@ -354,65 +390,67 @@ export function render(root, state, actions, route) {
     const roles = isSim ? ROLES.slice(0, 2) : ROLES;
 
     const header = h('header', { class: 'topbar' },
-      h('a', { class: 'btn', href: '#/' }, icon.back(), 'Batal'),
-      h('h1', {}, isEdit ? 'Ubah penerbangan' : 'Catat penerbangan'));
+      h('a', { class: 'btn', href: '#/' }, icon.back(), 'Cancel'),
+      h('h1', {}, isEdit ? 'Edit flight' : 'Log a flight'));
 
     const errorBox = errors.length
       ? h('div', { class: 'errors', role: 'alert' }, h('ul', {}, errors.map((e) => h('li', {}, e))))
       : null;
 
     const basics = h('section', { class: 'card stack' },
-      sectionTitle('Penerbangan', 'plane'),
-      field('Tanggal', textInput('date', { type: 'date', required: true })),
-      segmented([['flight', 'Terbang'], ['sim', 'Simulator']], draft.kind, (v) => {
+      sectionTitle('Flight', 'plane'),
+      field('Date', textInput('date', { type: 'date', required: true })),
+      segmented([['flight', 'Aircraft'], ['sim', 'Simulator']], draft.kind, (v) => {
         draft.kind = v;
         if (v === 'sim' && (draft.role === 'pic' || draft.role === 'copilot')) draft.role = 'instructor';
+        matchInstruction();
         paint();
-      }, 'Jenis'),
-      segmented(roles, draft.role, (v) => { draft.role = v; paint(); }, 'Peran'),
+      }, 'Kind'),
+      segmented(roles, draft.role, (v) => { draft.role = v; matchInstruction(); paint(); }, 'Role'),
       aircraftField(),
       isSim
         ? h('div', { class: 'stack' },
-          listField('device', 'Device simulator', 'Tambah device', 'Misal RB ARCHER'),
-          listField('instructionType', 'Type of instruction', 'Tambah type of instruction', 'Misal FI DUAL'))
-        : field('Registrasi pesawat', regInput()),
-      field('Siswa / 2nd pilot', textInput('student', { list: 'dl-student', placeholder: 'TAR. NAMA', autocapitalize: 'characters' })));
+          listField('device', 'Simulator device', 'Add device', 'e.g. RB ARCHER'),
+          listField('instructionType', 'Type of instruction', 'Add type of instruction', 'e.g. FI DUAL'))
+        : field('Aircraft registration', regInput()),
+      personField());
 
     const timeCard = h('section', { class: 'card stack' },
-      sectionTitle('Rute dan waktu', 'route'),
+      sectionTitle('Route and time', 'route'),
       h('div', { class: 'grid2' },
         field('From', textInput('from', { autocapitalize: 'characters' })),
         field('To', textInput('to', { autocapitalize: 'characters' }))),
       h('div', { class: 'grid2' },
-        field('Jam berangkat (opsional)', textInput('depTime', { type: 'time', onchange: onTimes('depTime') })),
-        field('Jam tiba (opsional)', textInput('arrTime', { type: 'time', onchange: onTimes('arrTime') }))),
-      durInput('duration', 'Durasi'));
+        field('Departure (UTC)', clockInput('depTime')),
+        field('Arrival (UTC)', clockInput('arrTime'))),
+      h('p', { class: 'hint' }, 'Optional. 24-hour UTC, e.g. 0130 or 01:30. Fill both to work out the duration.'),
+      durInput('duration', 'Duration'));
 
     const countCard = h('section', { class: 'card' },
-      sectionTitle('Takeoff dan landing', 'landing'),
+      sectionTitle('Takeoffs and landings', 'landing'),
       h('div', { class: 'grid2' }, stepper('toDay', 'TO Day'), stepper('ldgDay', 'LDG Day')),
       h('div', { class: 'grid2', style: 'margin-top:10px' }, stepper('toNight', 'TO Night'), stepper('ldgNight', 'LDG Night')),
       h('div', { style: 'margin-top:10px' }, stepper('instrAppr', 'Instr. approach')));
 
     const condCard = h('section', { class: 'card stack' },
-      sectionTitle('Kondisi', 'cloud'),
-      durInput('hood', 'Hood (simulated)', { emphasis: flags.instrument, hint: flags.instrument ? 'Stage instrument: isi waktu hood' : null }),
+      sectionTitle('Conditions', 'cloud'),
+      durInput('hood', 'Hood (simulated)', { emphasis: flags.instrument, hint: flags.instrument ? 'Instrument stage: fill in the hood time' : null }),
       durInput('actual', 'Actual (IMC)'),
       durInput('xc', 'Cross-country'),
       durInput('night', 'Night'));
 
     const more = h('details', { class: 'card more', open: Boolean(draft.remarks || draft.officeRemark || draft.milesFlown || draft.flightNo) },
-      h('summary', {}, 'Remarks dan lainnya'),
+      h('summary', {}, 'Remarks and more'),
       h('div', { class: 'stack' },
-        field('Remarks (logbook pribadi)', h('textarea', { oninput: (ev) => { draft.remarks = ev.target.value; } }, draft.remarks || '')),
-        field('Remark laporan kantor', textInput('officeRemark', { placeholder: 'Misal NF, XC, IF, CF' })),
+        field('Remarks (personal logbook)', h('textarea', { oninput: (ev) => { draft.remarks = ev.target.value; } }, draft.remarks || '')),
+        field('Office report remark', textInput('officeRemark', { placeholder: 'e.g. NF, XC, IF, CF' })),
         h('div', { class: 'grid2' },
           field('Miles flown', textInput('milesFlown', { inputmode: 'numeric' })),
           field('Flight no.', textInput('flightNo')))));
 
     const buttons = h('div', { class: 'save-bar' },
-      h('button', { type: 'button', class: 'btn primary block', onclick: save }, isEdit ? 'Simpan perubahan' : 'Simpan penerbangan'),
-      isEdit ? h('button', { type: 'button', class: 'btn danger block', onclick: remove }, 'Hapus penerbangan') : null);
+      h('button', { type: 'button', class: 'btn primary block', onclick: save }, isEdit ? 'Save changes' : 'Save flight'),
+      isEdit ? h('button', { type: 'button', class: 'btn danger block', onclick: remove }, 'Delete flight') : null);
 
     return [header, errorBox || '', stageCard(), basics, timeCard, countCard, condCard, more, buttons,
       datalist('dl-reg', regs), datalist('dl-student', students)];

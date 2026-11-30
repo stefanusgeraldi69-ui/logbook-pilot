@@ -9,8 +9,8 @@ test('splitTotal untuk sel jam beranda', () => {
   eq(splitTotal(30990, 'decimal'), ['516', '5']); eq(splitTotal(30990, 'hhmm'), ['516', '30']);
 });
 
-test('label tanggal dan bulan Indonesia', () => {
-  eq(dayHeading('2026-11-28'), 'Sabtu, 28 November 2026');
-  eq(monthLabel('2026-02'), 'Februari 2026');
+test('day and month labels', () => {
+  eq(dayHeading('2026-11-28'), 'Saturday, 28 November 2026');
+  eq(monthLabel('2026-02'), 'February 2026');
   eq(yearMonthOf(new Date(2026, 10, 29)), '2026-11');
 });

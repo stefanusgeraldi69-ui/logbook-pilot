@@ -41,10 +41,10 @@ test('stage tidak dikenal: entri tetap dihitung dan applyStage(undefined) tidak 
 
 test('validasi', () => {
   eq(validateEntry(base({ durationMin: 60 })), []);
-  eq(validateEntry(base({ durationMin: 0 })), ['Durasi harus lebih dari 0']);
-  eq(validateEntry(base({ durationMin: 60, reg: '' })), ['Reg. pesawat wajib diisi']);
-  eq(validateEntry(base({ kind: 'sim', durationMin: 60, device: '' })), ['Device simulator wajib diisi']);
-  eq(validateEntry(base({ durationMin: 60, hoodMin: 40, actualMin: 30 })), ['Hood + Actual melebihi durasi']);
-  eq(validateEntry(base({ durationMin: 60, depTime: '08:00' })), ['Jam berangkat dan tiba harus diisi keduanya atau dikosongkan']);
-  eq(validateEntry(base({ kind: 'sim', role: 'pic', durationMin: 60, device: 'X' })), ['Peran PIC/Co-Pilot tidak berlaku untuk simulator']);
+  eq(validateEntry(base({ durationMin: 0 })), ['Duration must be more than 0']);
+  eq(validateEntry(base({ durationMin: 60, reg: '' })), ['Aircraft registration is required']);
+  eq(validateEntry(base({ kind: 'sim', durationMin: 60, device: '' })), ['Simulator device is required']);
+  eq(validateEntry(base({ durationMin: 60, hoodMin: 40, actualMin: 30 })), ['Hood + Actual is more than the duration']);
+  eq(validateEntry(base({ durationMin: 60, depTime: '08:00' })), ['Fill in both departure and arrival time, or leave both empty']);
+  eq(validateEntry(base({ kind: 'sim', role: 'pic', durationMin: 60, device: 'X' })), ['PIC/Co-Pilot does not apply to the simulator']);
 });

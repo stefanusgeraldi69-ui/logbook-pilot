@@ -26,9 +26,9 @@ test('HP kosong tidak pernah menimpa', async () => {
   const { fake, drive } = setup();
   const first = await syncToDrive({ entries: [mk({ id: 'a' })], settings: DEFAULT_SETTINGS, drive, now });
   const before = fake.files.get(first.ids.backupFileId).content;
-  await rejects(() => syncToDrive({ entries: [], settings: { ...DEFAULT_SETTINGS, drive: first.ids }, drive, now }), 'Pulihkan');
+  await rejects(() => syncToDrive({ entries: [], settings: { ...DEFAULT_SETTINGS, drive: first.ids }, drive, now }), 'Restore from backup');
   eq(fake.files.get(first.ids.backupFileId).content, before);
-  ok(syncBlockReason(0).includes('Pulihkan'));
+  ok(syncBlockReason(0).includes('Restore from backup'));
 });
 
 test('Drive punya penerbangan yang tidak ada di HP: sync berhenti dan menyebut jumlahnya', async () => {

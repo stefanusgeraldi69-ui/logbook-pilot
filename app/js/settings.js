@@ -6,7 +6,7 @@ export const DEFAULT_SETTINGS = {
   opening: { asOf: '', values: {} },
   aircraftTypes: [{ type: 'PA28-181', engine: 'SE' }, { type: 'PA28-161', engine: 'SE' }],
   devices: [],
-  instructionTypes: ['FI DUAL'],
+  instructionTypes: ['FI DUAL', 'DUAL SIMULATOR'],
   drive: null,
   lastSyncAt: null,
   logos: { left: null, right: null },

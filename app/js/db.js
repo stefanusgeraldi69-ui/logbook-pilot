@@ -8,7 +8,7 @@ const reqToPromise = (req) => new Promise((resolve, reject) => {
 const txDone = (tx) => new Promise((resolve, reject) => {
   tx.oncomplete = () => resolve();
   tx.onerror = () => reject(tx.error);
-  tx.onabort = () => reject(tx.error || new Error('Transaksi dibatalkan'));
+  tx.onabort = () => reject(tx.error || new Error('Transaction aborted'));
 });
 
 export function openDb(name = 'logbook') {

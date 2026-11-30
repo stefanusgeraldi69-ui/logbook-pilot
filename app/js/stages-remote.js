@@ -30,12 +30,12 @@ export async function fetchStageValues(fetchImpl = (...a) => fetch(...a)) {
   try {
     res = await fetchImpl(STAGE_CSV_URL);
   } catch {
-    throw new Error('Daftar stage tidak bisa diambil (offline?)');
+    throw new Error('Could not fetch the stage list (offline?)');
   }
-  if (!res.ok) throw new Error(`Daftar stage tidak bisa diambil (HTTP ${res.status})`);
+  if (!res.ok) throw new Error(`Could not fetch the stage list (HTTP ${res.status})`);
   const values = parseCsv(await res.text()).filter((r) => r.some((v) => String(v).trim()));
-  if (String(values[0]?.[0] ?? '').trim() !== 'Stage') throw new Error('Daftar stage tidak dikenali (kolom pertama harus "Stage")');
-  if (values.length < 2) throw new Error('Daftar stage kosong');
+  if (String(values[0]?.[0] ?? '').trim() !== 'Stage') throw new Error('Stage list not recognised (the first column must be "Stage")');
+  if (values.length < 2) throw new Error('The stage list is empty');
   return values;
 }
 

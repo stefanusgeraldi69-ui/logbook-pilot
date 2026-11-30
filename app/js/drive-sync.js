@@ -4,7 +4,7 @@ import { entriesToSheetRows } from './sheet-rows.js';
 /** Why a sync must not run now, or null. An empty phone must never overwrite the Drive backup. */
 export function syncBlockReason(entryCount) {
   if (!entryCount) {
-    return 'Belum ada penerbangan di HP ini. Kalau baru ganti HP atau data hilang, Pulihkan dari backup dulu di Pengaturan supaya backup di Drive tidak tertimpa data kosong.';
+    return 'There are no flights on this phone. If you just changed phones or lost data, Restore from backup in Settings first so the Drive backup is not overwritten with empty data.';
   }
   return null;
 }
@@ -28,7 +28,7 @@ export async function syncToDrive({ entries, settings, drive, now = new Date(), 
     const onPhone = new Set(entries.map((e) => e.id));
     const missing = remoteEntries.filter((e) => !onPhone.has(e.id));
     if (missing.length) {
-      const err = new Error(`Di Google Drive ada ${missing.length} penerbangan yang tidak ada di HP ini.`);
+      const err = new Error(`Google Drive has ${missing.length} flight(s) that are not on this phone.`);
       err.code = 'REMOTE_HAS_MORE';
       err.missing = missing;
       err.ids = ids;

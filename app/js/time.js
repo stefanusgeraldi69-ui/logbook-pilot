@@ -57,3 +57,15 @@ export function durationFromTimes(dep, arr) {
   const end = Number(b[1]) * 60 + Number(b[2]);
   return (end - start + 1440) % 1440;
 }
+
+/** Typed 24-hour clock time to "HH:MM": "830", "0830", "8:30", "08.30" -> "08:30". Invalid -> null, empty -> "". */
+export function normalizeClock(input) {
+  const s = String(input ?? '').trim();
+  if (!s) return '';
+  const m = s.match(/^(\d{1,2})[:.](\d{2})$/) || s.match(/^(\d{1,2})(\d{2})$/);
+  if (!m) return null;
+  const hh = Number(m[1]);
+  const mm = Number(m[2]);
+  if (hh > 23 || mm > 59) return null;
+  return `${pad2(hh)}:${pad2(mm)}`;
+}

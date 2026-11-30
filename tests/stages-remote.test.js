@@ -9,9 +9,9 @@ test('parseCsv: kutip, koma, kutip ganda, CRLF', () => {
 test('fetchStageValues menolak CSV tanpa baris stage', async () => {
   const fake = (text) => async () => ({ ok: true, text: async () => text });
   eq(await fetchStageValues(fake('Stage,Category\nAS1,Flight\n')), [['Stage', 'Category'], ['AS1', 'Flight']]);
-  await rejects(() => fetchStageValues(fake('Stage,Category\n')), 'Daftar stage kosong');
-  await rejects(() => fetchStageValues(fake('<html>\n<body>error</body>\n</html>\n')), 'Daftar stage tidak dikenali');
-  await rejects(() => fetchStageValues(async () => ({ ok: false, status: 403, text: async () => '' })), 'Daftar stage tidak bisa diambil');
+  await rejects(() => fetchStageValues(fake('Stage,Category\n')), 'The stage list is empty');
+  await rejects(() => fetchStageValues(fake('<html>\n<body>error</body>\n</html>\n')), 'Stage list not recognised');
+  await rejects(() => fetchStageValues(async () => ({ ok: false, status: 403, text: async () => '' })), 'Could not fetch the stage list');
 });
 
 test('shouldRefreshStages: sekali per hari', () => {

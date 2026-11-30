@@ -77,7 +77,7 @@ test('401 sekali: token baru lalu diulang; 401 dua kali: pesan sesi berakhir', a
   ok(ids.folderId, 'created after retry');
   eq(auth.cleared, 1);
   const bad = createFakeDrive({ unauthorizedTimes: 5 });
-  await rejects(() => createDriveClient({ auth: fakeAuth(), fetchImpl: bad.fetchImpl }).ensureFiles({}), 'Sesi Google berakhir');
+  await rejects(() => createDriveClient({ auth: fakeAuth(), fetchImpl: bad.fetchImpl }).ensureFiles({}), 'Google session ended');
 });
 
 const logbookTab = (fake, id) => fake.sheets.get(id).tabs.find((t) => t.title === 'Logbook');

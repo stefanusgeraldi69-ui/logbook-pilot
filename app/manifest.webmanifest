@@ -1,8 +1,8 @@
 {
   "name": "Logbook Pilot",
   "short_name": "Logbook",
-  "description": "Catatan dan rekap jam terbang",
-  "lang": "id",
+  "description": "Pilot logbook: log and total your flight hours",
+  "lang": "en",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

@@ -10,5 +10,5 @@ test('periode bulan ini dan bulan tertentu', () => {
 
 test('rentang dan semua', () => {
   eq(periodFor('range', { from: '2024-01-01', to: '2024-03-31' }, today), { period: { from: '2024-01-01', to: '2024-03-31' }, yearMonth: null, suffix: '2024-01-01_2024-03-31' });
-  eq(periodFor('all', {}, today), { period: {}, yearMonth: null, suffix: 'semua' });
+  eq(periodFor('all', {}, today), { period: {}, yearMonth: null, suffix: 'all' });
 });

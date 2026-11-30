@@ -12,9 +12,9 @@ test('backup tanpa sambungan Drive dan waktu sync', () => {
 });
 
 test('backup rusak / versi lain ditolak', () => {
-  throws(() => parseBackup('{oops'), 'Backup tidak valid');
-  throws(() => parseBackup(JSON.stringify({ app: 'lain', version: 1, entries: [] })), 'Backup tidak valid');
-  throws(() => parseBackup(JSON.stringify({ app: 'logbook-pilot', version: 2, entries: [] })), 'Versi backup tidak didukung');
+  throws(() => parseBackup('{oops'), 'Invalid backup');
+  throws(() => parseBackup(JSON.stringify({ app: 'lain', version: 1, entries: [] })), 'Invalid backup');
+  throws(() => parseBackup(JSON.stringify({ app: 'logbook-pilot', version: 2, entries: [] })), 'Unsupported backup version');
 });
 
 test('restore mempertahankan sambungan Drive di HP ini', () => {

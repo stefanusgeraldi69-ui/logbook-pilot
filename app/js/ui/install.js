@@ -52,10 +52,10 @@ function environment() {
 export function installBanner(rerender) {
   const kind = installHint(environment());
   if (!kind) return null;
-  const close = h('button', { type: 'button', class: 'btn ghost', 'aria-label': 'Tutup', onclick: () => { dismiss(); rerender(); } }, '✕');
+  const close = h('button', { type: 'button', class: 'btn ghost', 'aria-label': 'Close', onclick: () => { dismiss(); rerender(); } }, '✕');
   if (kind === 'prompt') {
     return h('div', { class: 'banner install' },
-      h('span', {}, 'Pasang Logbook di HP supaya bisa dibuka dari layar utama, layar penuh dan offline.'),
+      h('span', {}, 'Install Logbook on your phone to open it from the home screen, full screen and offline.'),
       h('div', { class: 'chosen-actions' },
         h('button', {
           type: 'button', class: 'btn primary',
@@ -67,10 +67,10 @@ export function installBanner(rerender) {
             try { await ev.userChoice; } catch { /* ignore */ }
             rerender();
           },
-        }, 'Pasang'),
+        }, 'Install'),
         close));
   }
   return h('div', { class: 'banner install' },
-    h('span', {}, 'Pasang di iPhone: ketuk Share (kotak dengan panah ke atas) di Safari, lalu "Add to Home Screen".'),
+    h('span', {}, 'Install on iPhone: tap Share (the square with an up arrow) in Safari, then "Add to Home Screen".'),
     close);
 }

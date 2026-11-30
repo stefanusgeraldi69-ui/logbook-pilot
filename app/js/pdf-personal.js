@@ -1,5 +1,6 @@
 import { cellText, numberText } from './pdf-util.js';
 import { splitCell } from './report-personal.js';
+import { logbookRemark } from './entry.js';
 
 // Personal logbook in the paper book's column order. A4 landscape, mm, 16 rows per page.
 const T = 'time';
@@ -53,13 +54,14 @@ const ROWS = 16;
 
 const dd = (date) => String(date || '').slice(8, 10) + '/' + String(date || '').slice(5, 7);
 
-function entryText(e, id) {
+function entryText(e, id, stages) {
   switch (id) {
     case 'date': return dd(e.date);
     case 'miles': return e.milesFlown == null ? '' : String(e.milesFlown);
     case 'reg': return e.kind === 'sim' ? '' : e.reg;
     case 'device': return e.kind === 'sim' ? e.device : '';
     case 'instructionType': return e.kind === 'sim' ? e.instructionType : '';
+    case 'remarks': return logbookRemark(e, stages);
     default: return e[id] ?? '';
   }
 }
@@ -119,7 +121,7 @@ function drawTotalsRow(doc, label, values, y, mode) {
   }
 }
 
-function drawPage(doc, page, mode, title) {
+function drawPage(doc, page, mode, title, stages) {
   drawHeader(doc, title);
   doc.setFont('helvetica', 'normal');
   let y = TOP + GROUP_H + LABEL_H;
@@ -134,8 +136,14 @@ function drawPage(doc, page, mode, title) {
         doc.rect(x, y, c.w, ROW_H);
         if (row && c.type === N) {
           numberText(doc, row.values[c.id] ? String(row.values[c.id]) : '', x, y, c.w, ROW_H);
+        } else if (row && c.id === 'remarks') {
+          // Remarks get up to two lines ("SOLO SUPERVISED FLIGHT CROSS COUNTRY · ...").
+          const flat = String(entryText(row.entry, c.id, stages)).replace(/\s*[\r\n]+\s*/g, ' ');
+          const lines = doc.splitTextToSize(flat, c.w - 1);
+          const two = lines.length > 2 ? [lines[0], lines.slice(1).join(' ')] : lines;
+          cellText(doc, two, x, y, c.w, ROW_H, 'left', 0.5);
         } else if (row) {
-          cellText(doc, entryText(row.entry, c.id), x, y, c.w, ROW_H, c.align || 'center', 0.5);
+          cellText(doc, entryText(row.entry, c.id, stages), x, y, c.w, ROW_H, c.align || 'center', 0.5);
         }
       }
       x += c.w;
@@ -165,7 +173,7 @@ export function renderPersonalPdf(pages, opts, JsPDF) {
     // The Date column shows DD/MM only, as in the book; the year goes in the page heading.
     const years = [...new Set(page.rows.map((r) => String(r.entry.date).slice(0, 4)))].sort();
     const year = years.length ? `  ·  Year ${years.join(', ')}` : '';
-    drawPage(doc, page, mode, `${title}${year}  ·  page ${i + 1} of ${pages.length}`);
+    drawPage(doc, page, mode, `${title}${year}  ·  page ${i + 1} of ${pages.length}`, opts?.stages);
   });
   return doc;
 }

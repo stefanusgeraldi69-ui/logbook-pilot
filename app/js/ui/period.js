@@ -19,5 +19,5 @@ export function periodFor(choice, opts = {}, today = new Date()) {
     const { from, to } = opts;
     return { period: { from, to }, yearMonth: null, suffix: `${from}_${to}` };
   }
-  return { period: {}, yearMonth: null, suffix: 'semua' };
+  return { period: {}, yearMonth: null, suffix: 'all' };
 }

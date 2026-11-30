@@ -16,7 +16,7 @@ export function downscaleImage(dataUrl, max = 400) {
       const isJpeg = /^data:image\/jpe?g/i.test(dataUrl);
       resolve(isJpeg ? canvas.toDataURL('image/jpeg', 0.85) : canvas.toDataURL('image/png'));
     };
-    img.onerror = () => reject(new Error('Gambar tidak bisa dibaca'));
+    img.onerror = () => reject(new Error('The image could not be read'));
     img.src = dataUrl;
   });
 }

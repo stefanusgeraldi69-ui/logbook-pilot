@@ -24,11 +24,11 @@ export function parseBackup(text) {
   try {
     data = JSON.parse(text);
   } catch {
-    throw new Error('Backup tidak valid');
+    throw new Error('Invalid backup');
   }
-  if (!data || data.app !== APP || !Array.isArray(data.entries)) throw new Error('Backup tidak valid');
-  if (data.version !== VERSION) throw new Error('Versi backup tidak didukung');
-  if (!data.entries.every(isValidEntry)) throw new Error('Backup tidak valid');
+  if (!data || data.app !== APP || !Array.isArray(data.entries)) throw new Error('Invalid backup');
+  if (data.version !== VERSION) throw new Error('Unsupported backup version');
+  if (!data.entries.every(isValidEntry)) throw new Error('Invalid backup');
   return { entries: data.entries, settings: data.settings || {}, exportedAt: data.exportedAt || '' };
 }
 

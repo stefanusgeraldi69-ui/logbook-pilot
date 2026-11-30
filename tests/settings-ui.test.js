@@ -4,7 +4,7 @@ import { openingFromInputs, openingToInputs } from '../app/js/ui/opening.js';
 test('saldo awal: input desimal/jam:menit jadi menit, hitungan jadi angka', () => {
   const r = openingFromInputs({ pic: '269.5', instructor: '139:36', toDay: '621', se: '', me: 'abc' });
   eq(r.values, { pic: 16170, instructor: 8376, toDay: 621 });
-  eq(r.errors, ['ME tidak valid: "abc"']);
+  eq(r.errors, ['ME is not valid: "abc"']);
 });
 
 test('saldo awal ditampilkan sesuai format', () => {

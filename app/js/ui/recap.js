@@ -11,7 +11,7 @@ import { saveSettings } from '../settings.js';
 import { periodFor } from './period.js';
 import { monthLabel, yearMonthOf, isoDateOf } from './format.js';
 
-const CHOICES = [['this-month', 'Bulan ini'], ['month', 'Bulan'], ['range', 'Rentang'], ['all', 'Semua']];
+const CHOICES = [['this-month', 'This month'], ['month', 'Month'], ['range', 'Range'], ['all', 'All']];
 
 // The picker state survives switching tabs within one app session.
 const ui = { choice: 'this-month', month: yearMonthOf(), from: `${yearMonthOf()}-01`, to: isoDateOf() };
@@ -24,13 +24,13 @@ export function render(root, state, actions) {
 
   function jsPDF() {
     const ctor = window.jspdf?.jsPDF;
-    if (!ctor) throw new Error('Modul PDF belum termuat. Coba lagi sebentar.');
+    if (!ctor) throw new Error('The PDF module has not loaded yet. Try again in a moment.');
     return ctor;
   }
 
   async function officePdf(sel) {
     if (!state.settings.instructorName.trim()) {
-      actions.toast('Isi nama instruktur di Pengaturan dulu.', { error: true });
+      actions.toast('Enter the instructor name in Settings first.', { error: true });
       actions.navigate('#/settings');
       return;
     }
@@ -41,7 +41,7 @@ export function render(root, state, actions) {
 
   async function personalPdf(sel) {
     const pages = buildPersonalPages(state.entries, state.settings.opening, sel.period, pdfMode);
-    const doc = renderPersonalPdf(pages, { mode: pdfMode, title: 'PILOT LOGBOOK' }, jsPDF());
+    const doc = renderPersonalPdf(pages, { mode: pdfMode, title: 'PILOT LOGBOOK', stages: state.stages }, jsPDF());
     await sharePdf(doc, `Logbook-${sel.suffix}.pdf`);
   }
 
@@ -63,35 +63,35 @@ export function render(root, state, actions) {
     const toDate = pages.length ? pages[pages.length - 1].totalToDate : null;
 
     const picker = h('section', { class: 'card stack' },
-      h('div', { class: 'segmented', role: 'group', 'aria-label': 'Periode' },
+      h('div', { class: 'segmented', role: 'group', 'aria-label': 'Period' },
         CHOICES.map(([v, l]) => h('button', { type: 'button', 'aria-pressed': String(ui.choice === v), onclick: () => { ui.choice = v; paint(); } }, l))),
       ui.choice === 'month'
-        ? h('label', { class: 'field' }, h('span', {}, 'Bulan'),
+        ? h('label', { class: 'field' }, h('span', {}, 'Month'),
           h('input', { type: 'month', value: ui.month, onchange: (ev) => { ui.month = ev.target.value || ui.month; paint(); } }))
         : null,
       ui.choice === 'range'
         ? h('div', { class: 'grid2' },
-          h('label', { class: 'field' }, h('span', {}, 'Dari'), h('input', { type: 'date', value: ui.from, onchange: (ev) => { ui.from = ev.target.value; paint(); } })),
-          h('label', { class: 'field' }, h('span', {}, 'Sampai'), h('input', { type: 'date', value: ui.to, onchange: (ev) => { ui.to = ev.target.value; paint(); } })))
+          h('label', { class: 'field' }, h('span', {}, 'From'), h('input', { type: 'date', value: ui.from, onchange: (ev) => { ui.from = ev.target.value; paint(); } })),
+          h('label', { class: 'field' }, h('span', {}, 'To'), h('input', { type: 'date', value: ui.to, onchange: (ev) => { ui.to = ev.target.value; paint(); } })))
         : null,
-      !valid ? h('p', { class: 'hint' }, 'Tanggal "Dari" harus sebelum "Sampai".') : null);
+      !valid ? h('p', { class: 'hint' }, 'The "From" date must be before "To".') : null);
 
-    const title = sel.yearMonth ? monthLabel(sel.yearMonth) : (ui.choice === 'all' ? 'Semua penerbangan' : `${ui.from} sampai ${ui.to}`);
-    const TILES = [['totalDuration', 'Total terbang', 'pic'], ['instructor', 'Instructor', 'instructor'], ['pic', 'PIC', 'pic'],
+    const title = sel.yearMonth ? monthLabel(sel.yearMonth) : (ui.choice === 'all' ? 'All flights' : `${ui.from} to ${ui.to}`);
+    const TILES = [['totalDuration', 'Total flight time', 'pic'], ['instructor', 'Instructor', 'instructor'], ['pic', 'PIC', 'pic'],
       ['synthetic', 'Simulator', 'synthetic'], ['dual', 'Dual', 'dual'], ['night', 'Night', 'night'], ['xc', 'Cross-country', 'xc'], ['hood', 'Hood', 'hood'], ['actual', 'Actual', 'actual']];
     const totals = periodTotal
       ? h('section', { class: 'card stack' },
         h('div', { class: 'recap-head' },
           h('h2', {}, title),
-          h('span', { class: 'hero-chip recap-chip' }, `${count} entri`)),
+          h('span', { class: 'hero-chip recap-chip' }, `${count} ${count === 1 ? 'entry' : 'entries'}`)),
         h('div', { class: 'tiles' },
           TILES.map(([k, label, cat]) => h('div', { class: `tile c-${cat}${k === 'totalDuration' ? ' tile-main' : ''}` },
             h('small', {}, label), h('b', {}, fmt(k, periodTotal[k]))))),
         h('div', { class: 'to-date' },
-          h('span', {}, 'Total to Date (total terbang)'),
+          h('span', {}, 'Total to Date (flight time)'),
           h('b', {}, fmt('totalDuration', toDate.totalDuration))),
         h('details', { class: 'more-cols' },
-          h('summary', {}, 'Semua kolom'),
+          h('summary', {}, 'All columns'),
           h('table', { class: 'table' },
             h('tbody', {},
               COLUMN_KEYS.map((k) => h('tr', {}, h('td', {}, COLUMN_LABELS[k]), h('td', {}, fmt(k, periodTotal[k]))))))))
@@ -103,24 +103,24 @@ export function render(root, state, actions) {
 
     const buttons = h('section', { class: 'stack' },
       h('section', { class: 'card stack' },
-        h('h2', {}, 'PDF Kantor'),
-        h('p', { class: 'hint' }, 'Instructor Log per bulan, jam ditulis jam:menit.'),
+        h('h2', {}, 'Office PDF'),
+        h('p', { class: 'hint' }, 'Monthly Instructor Log, times in hours:minutes.'),
         h('button', {
           type: 'button', class: 'btn primary block', disabled: !sel.yearMonth,
           onclick: runSafe(() => officePdf(sel)),
-        }, 'Buat PDF Kantor'),
-        !sel.yearMonth ? h('p', { class: 'hint' }, 'PDF Kantor dibuat per bulan. Pilih "Bulan ini" atau "Bulan".') : null),
+        }, 'Create Office PDF'),
+        !sel.yearMonth ? h('p', { class: 'hint' }, 'The Office PDF is made per month. Choose "This month" or "Month".') : null),
       h('section', { class: 'card stack' },
-        h('h2', {}, 'PDF Logbook Pribadi'),
-        h('div', { class: 'field' }, h('span', {}, 'Format jam di PDF'),
-          h('div', { class: 'segmented', role: 'group', 'aria-label': 'Format jam di PDF' },
-            [['decimal', 'Desimal (1.5)'], ['hhmm', 'Jam:menit (1:30)']].map(([v, l]) => h('button', {
+        h('h2', {}, 'Personal Logbook PDF'),
+        h('div', { class: 'field' }, h('span', {}, 'Time format in the PDF'),
+          h('div', { class: 'segmented', role: 'group', 'aria-label': 'Time format in the PDF' },
+            [['decimal', 'Decimal (1.5)'], ['hhmm', 'Hours:minutes (1:30)']].map(([v, l]) => h('button', {
               type: 'button', 'aria-pressed': String(pdfMode === v), onclick: () => rememberPdfMode(v),
             }, l)))),
-        h('button', { type: 'button', class: 'btn primary block', disabled: !valid, onclick: runSafe(() => personalPdf(sel)) }, 'Buat PDF Logbook Pribadi')));
+        h('button', { type: 'button', class: 'btn primary block', disabled: !valid, onclick: runSafe(() => personalPdf(sel)) }, 'Create Personal Logbook PDF')));
 
     root.replaceChildren(
-      h('header', { class: 'topbar' }, h('h1', {}, 'Rekap')),
+      h('header', { class: 'topbar' }, h('h1', {}, 'Summary')),
       picker, totals || '', buttons);
   }
 

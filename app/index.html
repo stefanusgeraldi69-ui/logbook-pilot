@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="id">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -18,21 +18,21 @@
 </head>
 <body>
   <main id="view" class="view" aria-live="polite"></main>
-  <a class="fab" href="#/add" aria-label="Catat penerbangan">
+  <a class="fab" href="#/add" aria-label="Log a flight">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
   </a>
-  <nav class="tabbar" aria-label="Navigasi utama">
+  <nav class="tabbar" aria-label="Main navigation">
     <a href="#/" data-tab="home">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-6 8 6v8a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z" /></svg>
-      <span>Beranda</span>
+      <span>Home</span>
     </a>
     <a href="#/recap" data-tab="recap">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7" /></svg>
-      <span>Rekap</span>
+      <span>Summary</span>
     </a>
     <a href="#/settings" data-tab="settings">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></svg>
-      <span>Pengaturan</span>
+      <span>Settings</span>
     </a>
   </nav>
   <div id="toast" class="toast" role="status" hidden></div>
@@ -42,7 +42,7 @@
     setTimeout(function () {
       var v = document.getElementById('view');
       if (v && !v.firstChild) {
-        v.innerHTML = '<div class="empty"><p>Aplikasi belum termuat.</p><p>Tutup aplikasi lalu buka lagi. Kalau masih kosong, sambungkan ke internet lalu buka lagi.</p></div>';
+        v.innerHTML = '<div class="empty"><p>The app has not loaded.</p><p>Close the app and open it again. If it is still empty, connect to the internet and open it again.</p></div>';
       }
     }, 8000);
   </script>

@@ -5,10 +5,10 @@
 // the user to tap again, instead of waiting for the network inside the tap.
 
 const GIS_URL = 'https://accounts.google.com/gsi/client';
-const NEED_LOGIN = 'Perlu login Google. Ketuk Synchronize atau Sambungkan Google Drive.';
-const FAILED = 'Login Google dibatalkan atau gagal. Coba lagi.';
-const NO_SCRIPT = 'Tidak bisa memuat login Google. Periksa koneksi internet.';
-const LOADING = 'Login Google sedang dimuat, ketuk sekali lagi.';
+const NEED_LOGIN = 'Google sign-in needed. Tap Sync or Connect Google Drive.';
+const FAILED = 'Google sign-in was cancelled or failed. Try again.';
+const NO_SCRIPT = 'Could not load Google sign-in. Check your internet connection.';
+const LOADING = 'Google sign-in is loading, tap once more.';
 
 function defaultLoader(timeoutMs = 20000) {
   return new Promise((resolve, reject) => {
