@@ -9,17 +9,15 @@ export const DEFAULT_SETTINGS = {
   instructionTypes: ['FI DUAL', 'DUAL SIMULATOR'],
   drive: null,
   lastSyncAt: null,
-  logos: { left: null, right: null },
 };
 
 export async function loadSettings(db) {
-  // syncUrl/syncToken came from the Apps Script version and are no longer used.
-  const { syncUrl, syncToken, ...stored } = (await getKv(db, 'settings')) || {};
+  // syncUrl/syncToken (Apps Script version) and custom logos (now built in) are no longer used.
+  const { syncUrl, syncToken, logos, ...stored } = (await getKv(db, 'settings')) || {};
   return {
     ...DEFAULT_SETTINGS,
     ...stored,
     opening: { ...DEFAULT_SETTINGS.opening, ...(stored.opening || {}) },
-    logos: { ...DEFAULT_SETTINGS.logos, ...(stored.logos || {}) },
   };
 }
 

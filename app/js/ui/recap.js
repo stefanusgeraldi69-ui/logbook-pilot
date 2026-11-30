@@ -16,7 +16,33 @@ const CHOICES = [['this-month', 'This month'], ['month', 'Month'], ['range', 'Ra
 // The picker state survives switching tabs within one app session.
 const ui = { choice: 'this-month', month: yearMonthOf(), from: `${yearMonthOf()}-01`, to: isoDateOf() };
 
+// Office PDF logos are built in: Kemenhub on the left, PPI on the right.
+const LOGO_FILES = { left: 'img/logo-kemenhub.png', right: 'img/logo-ppi.png' };
+let officeLogos = null;
+
+function toDataUrl(path) {
+  return fetch(path)
+    .then((res) => (res.ok ? res.blob() : null))
+    .then((blob) => blob && new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => resolve(null);
+      reader.readAsDataURL(blob);
+    }))
+    .catch(() => null);
+}
+
+/** Loaded once, ahead of the tap: on iPhone, waiting for a download inside the tap can block Share. */
+function loadOfficeLogos() {
+  if (!officeLogos) {
+    officeLogos = Promise.all([toDataUrl(LOGO_FILES.left), toDataUrl(LOGO_FILES.right)])
+      .then(([left, right]) => ({ left, right }));
+  }
+  return officeLogos;
+}
+
 export function render(root, state, actions) {
+  loadOfficeLogos();
   // The screen always shows hours:minutes; decimal is only a format choice for the personal PDF.
   const mode = 'hhmm';
   const fmt = (key, v) => (isTimeKey(key) ? formatHM(v) : String(v));
@@ -35,7 +61,7 @@ export function render(root, state, actions) {
       return;
     }
     const report = buildOfficeReport(state.entries, sel.yearMonth);
-    const doc = renderOfficePdf(report, { name: state.settings.instructorName, logos: state.settings.logos }, jsPDF());
+    const doc = renderOfficePdf(report, { name: state.settings.instructorName, logos: await loadOfficeLogos() }, jsPDF());
     await sharePdf(doc, `Instructor-Log-${sel.yearMonth}.pdf`);
   }
 

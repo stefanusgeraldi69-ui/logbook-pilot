@@ -4,7 +4,6 @@ import { replaceAllEntries } from '../db.js';
 import { parseBackup, mergeRestoredSettings } from '../backup.js';
 import { COLUMN_KEYS, COLUMN_LABELS } from '../columns.js';
 import { openingFromInputs, openingToInputs } from './opening.js';
-import { downscaleImage } from './image.js';
 
 // Which collapsible settings cards are open (kept while the app runs).
 const openFolds = {};
@@ -90,39 +89,6 @@ export function render(root, state, actions) {
           paint();
         },
       }, 'Add aircraft type'));
-  }
-
-  function logoCard() {
-    const logos = state.settings.logos;
-    const slot = (side, label) => {
-      const input = h('input', {
-        type: 'file', accept: 'image/png,image/jpeg',
-        onchange: (ev) => {
-          const file = ev.target.files?.[0];
-          if (!file) return;
-          const reader = new FileReader();
-          reader.onload = async () => {
-            try {
-              const small = await downscaleImage(reader.result, 400);
-              await save({ logos: { ...state.settings.logos, [side]: small } }, 'Logo saved.');
-            } catch (err) {
-              actions.toast(err.message, { error: true });
-            }
-            paint();
-          };
-          reader.readAsDataURL(file);
-        },
-      });
-      return h('div', { class: 'field' }, h('span', {}, label),
-        logos[side] ? h('div', { class: 'chosen' },
-          h('img', { src: logos[side], alt: label, style: 'height:48px' }),
-          h('button', { type: 'button', class: 'btn danger', onclick: async () => { await save({ logos: { ...state.settings.logos, [side]: null } }, 'Logo removed.'); paint(); } }, 'Remove'))
-          : input);
-    };
-    return h('section', { class: 'card stack' },
-      h('h2', {}, 'Logos on the Office PDF'),
-      h('p', { class: 'hint' }, 'Optional. Pick a logo image from Photos (PNG or JPG).'),
-      slot('left', 'Left logo'), slot('right', 'Right logo'));
   }
 
   function driveCard() {
@@ -275,7 +241,7 @@ export function render(root, state, actions) {
     return [
       h('header', { class: 'topbar' }, h('h1', {}, 'Settings')),
       profileCard(), driveCard(),
-      fold(openingCard(), 'opening'), fold(aircraftCard(), 'aircraft'), fold(simListsCard(), 'simlists'), fold(logoCard(), 'logos'),
+      fold(openingCard(), 'opening'), fold(aircraftCard(), 'aircraft'), fold(simListsCard(), 'simlists'),
       fold(restoreCard(), 'restore'), fold(stagesCard(), 'stages'),
       h('p', { class: 'hint', style: 'text-align:center' }, h('a', { href: 'privacy.html' }, 'Privacy policy')),
     ];

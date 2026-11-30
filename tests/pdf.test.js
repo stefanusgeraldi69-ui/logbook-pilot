@@ -27,3 +27,15 @@ test('personal pdf', () => {
   eq(doc.getNumberOfPages(), 2);
   for (const t of ['Page Total', 'Amount Forward', 'Total to Date', 'I certify that the statements made by me on this form are true.', 'PK-ARB']) ok(out.includes(t), t);
 });
+
+test('office pdf: built-in Kemenhub and PPI logos are bundled and drawn', async () => {
+  const load = async (p) => {
+    const res = await fetch(p);
+    ok(res.ok, p);
+    const blob = await res.blob();
+    return new Promise((r) => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(blob); });
+  };
+  const logos = { left: await load('../app/img/logo-kemenhub.png'), right: await load('../app/img/logo-ppi.png') };
+  const out = renderOfficePdf(buildOfficeReport([], '2024-02'), { name: 'ST', logos }, J()).output();
+  ok(out.split('/Subtype /Image').length - 1 >= 2, 'two logos');
+});

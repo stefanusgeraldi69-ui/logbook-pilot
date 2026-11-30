@@ -9,7 +9,6 @@ import { DEFAULT_SETTINGS } from '../app/js/settings.js';
 import { summarize } from '../app/js/totals.js';
 import { buildPersonalPages } from '../app/js/report-personal.js';
 import { renderPersonalPdf } from '../app/js/pdf-personal.js';
-import { downscaleImage } from '../app/js/ui/image.js';
 
 const J = () => window.jspdf.jsPDF;
 
@@ -73,12 +72,4 @@ test('PDF pribadi: remarks multi-baris jadi satu baris, ada tahun', () => {
   const pages = buildPersonalPages([mk({ date: '2024-11-01', durationMin: 60, remarks: 'baris satu\nbaris dua' })], { asOf: '', values: {} }, {}, 'decimal');
   const out = renderPersonalPdf(pages, { mode: 'decimal' }, J()).output();
   ok(out.includes('(baris satu baris dua)'), 'remarks'); ok(out.includes('Year 2024'), 'year');
-});
-
-test('logo diperkecil maksimal 400 px', async () => {
-  const c = document.createElement('canvas'); c.width = 1200; c.height = 600;
-  c.getContext('2d').fillRect(0, 0, 1200, 600);
-  const small = await downscaleImage(c.toDataURL('image/png'), 400);
-  const img = await new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.src = small; });
-  eq([img.width, img.height], [400, 200]);
 });
