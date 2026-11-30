@@ -140,7 +140,7 @@ export function render(root, state, actions) {
         h('h2', {}, 'Personal Logbook PDF'),
         h('div', { class: 'field' }, h('span', {}, 'Time format in the PDF'),
           h('div', { class: 'segmented', role: 'group', 'aria-label': 'Time format in the PDF' },
-            [['decimal', 'Decimal (1.5)'], ['hhmm', 'Hours:minutes (1:30)']].map(([v, l]) => h('button', {
+            [['hhmm', 'Hours:minutes (1:30)'], ['decimal', 'Decimal (1.5)']].map(([v, l]) => h('button', {
               type: 'button', 'aria-pressed': String(pdfMode === v), onclick: () => rememberPdfMode(v),
             }, l)))),
         h('button', { type: 'button', class: 'btn primary block', disabled: !valid, onclick: runSafe(() => personalPdf(sel)) }, 'Create Personal Logbook PDF')));
